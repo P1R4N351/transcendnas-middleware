@@ -1,26 +1,22 @@
-<p align="center">
-      <a href="https://discord.gg/Q3St5fPETd"><img alt="Join Discord" src="https://badgen.net/discord/members/Q3St5fPETd/?icon=discord&label=Join%20the%20TrueNAS%20Community" /></a>
- <a href="https://www.truenas.com/community/"><img alt="Join Forums" src="https://badgen.net/badge/Forums/Post%20Now//purple" /></a> 
- <a href="https://jira.ixsystems.com"><img alt="File Issue" src="https://badgen.net/badge/Jira/File%20Issue//red?icon=jira" /></a>
-</p>
+<!--
+AI-NOTICE:Schema-Version=0.1
+AI-NOTICE:License=LGPL-3.0-only
+AI-NOTICE:Project=truenas-middleware
+AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+-->
 
-TrueNAS CORE/Enterprise/SCALE main source repo
-=============
+# Golden Gate middleware fork
 
-## IMPORTANT NOTE:  
-This is the master branch of freenas, which is used for the creation and testing of TrueNAS CORE / Enterprise and TrueNAS SCALE Nightly builds. Submit Pull Requests here if you want to get changes into the next major release of TrueNAS. To build this source repo, checkout https://github.com/freenas/build for CORE/Enterprise and https://github.com/truenas/truenas-build for SCALE
+Golden Gate is an independent public fork of the TrueNAS middleware source.
+It is not affiliated with, endorsed by, or supported by iXsystems or the
+official TrueNAS project. Upstream names identify source provenance. Any
+inherited TrueNAS or iXsystems branding in the source or interface is
+temporary and pending removal; it does not indicate an association with
+either organization.
 
-## Pull Request Instructions / Jenkins Commands
-
-When submitting a pull-request, Jenkins will attempt to verify the changes to ensure it does not break our builds and/or passes QA tests.
-
-Once whitelisted, the following commands may be used to interact with that service:
-
-    "ok to test" to accept this pull request for testing
-    "test this please" for a one time test run
-    "add to whitelist" to add the author to the whitelist
-
-If the build fails for other various reasons you can rebuild.
-
-    "retest this please" to start a new build
-    "retest this please CLEAN" to start a new build, non-incremental
+This default branch retains the historical 24.10.2.4 base. The active
+Golden Gate candidate is on
+[release/golden-gate-25.04.2.6-1](https://github.com/pi0n00r/truenas-middleware/tree/release/golden-gate-25.04.2.6-1).
+Its source locks and build instructions are in the
+[Golden Gate build repository](https://github.com/pi0n00r/truenas-scale-build/tree/release/golden-gate-25.04.2.6-1).
+The candidate installer has not yet passed isolated boot qualification.
