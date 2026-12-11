@@ -19,7 +19,7 @@
 				strictmodes = match.group(1).lower()
 		else:
 			aux_lines.append(line)
-	strictmodes = strictmodes or 'no'
+	strictmodes = strictmodes or 'yes'
 	ssh_aux_options = '\n'.join(aux_lines)
 
 	os.makedirs('/root/.ssh', mode=0o700, exist_ok=True)
