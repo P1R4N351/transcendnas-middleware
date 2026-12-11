@@ -1,10 +1,26 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:License=LGPL-3.0-only
+## AI-NOTICE:Project=truenas-middleware
+## AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 <%
 	import os
 	import ipaddress
+	import re
 	import stat
 	from middlewared.utils import filter_list
 
 	ssh_config = render_ctx['ssh.config']
+	strictmodes = None
+	aux_lines = []
+	for line in ssh_config['options'].splitlines():
+		match = re.fullmatch(r'[ \t]*StrictModes[ \t]+(yes|no)[ \t]*(?:#.*)?', line, re.IGNORECASE)
+		if match:
+			if strictmodes is None:
+				strictmodes = match.group(1).lower()
+		else:
+			aux_lines.append(line)
+	strictmodes = strictmodes or 'yes'
+	ssh_aux_options = '\n'.join(aux_lines)
 
 	os.makedirs('/root/.ssh', mode=0o700, exist_ok=True)
 	for p in ['/root/.ssh', '/root']:
@@ -92,7 +108,7 @@ PasswordAuthentication no
 GSSAPIAuthentication yes
 % endif
 PubkeyAuthentication yes
-
+StrictModes ${strictmodes}
 # These are forced to be enabled with 2FA
 UsePAM yes
 ## Motd is handled by pam_motd
@@ -118,4 +134,4 @@ Banner /etc/login_banner
 # in the config. User provided "Match" blocks,
 # for example, need to come AFTER the UsePam
 # line. Otherwise ssh service WILL NOT START.
-${ssh_config['options']}
+${ssh_aux_options}
