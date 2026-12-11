@@ -1,3 +1,7 @@
+-- AI-NOTICE:Schema-Version=0.1
+-- AI-NOTICE:License=LGPL-3.0-only
+-- AI-NOTICE:Project=truenas-middleware
+-- AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 PRAGMA foreign_keys=OFF;
 BEGIN TRANSACTION;
 CREATE TABLE IF NOT EXISTS "account_bsdgroupmembership" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "bsdgrpmember_group_id" integer NOT NULL, "bsdgrpmember_user_id" integer NOT NULL);
@@ -184,7 +188,7 @@ CREATE TABLE IF NOT EXISTS "system_alertservice" ("id" integer NOT NULL PRIMARY 
 INSERT INTO system_alertservice VALUES(1,'SNMP Trap','SNMPTrap','{"host": "localhost", "port": 162, "v3": false, "community": "public"}',1,'WARNING');
 INSERT INTO system_alertservice VALUES(2,'E-Mail','Mail','{"email": ""}',1,'WARNING');
 CREATE TABLE IF NOT EXISTS "services_ssh" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "ssh_bindiface" varchar(350) NOT NULL, "ssh_tcpport" integer unsigned NOT NULL, "ssh_rootlogin" bool NOT NULL, "ssh_passwordauth" bool NOT NULL, "ssh_kerberosauth" bool NOT NULL, "ssh_tcpfwd" bool NOT NULL, "ssh_compression" bool NOT NULL, "ssh_privatekey" text NOT NULL, "ssh_sftp_log_level" varchar(20) NOT NULL, "ssh_sftp_log_facility" varchar(20) NOT NULL, "ssh_host_dsa_key" text NULL, "ssh_host_dsa_key_pub" text NULL, "ssh_host_dsa_key_cert_pub" text NULL, "ssh_host_ecdsa_key" text NULL, "ssh_host_ecdsa_key_pub" text NULL, "ssh_host_ecdsa_key_cert_pub" text NULL, "ssh_host_ed25519_key_pub" text NULL, "ssh_host_ed25519_key" text NULL, "ssh_host_ed25519_key_cert_pub" text NULL, "ssh_host_key" text NULL, "ssh_host_key_pub" text NULL, "ssh_host_rsa_key" text NULL, "ssh_host_rsa_key_pub" text NULL, "ssh_host_rsa_key_cert_pub" text NULL, "ssh_options" text NOT NULL);
-INSERT INTO services_ssh VALUES(1,'',22,0,1,'False',0,0,'JXCNl6zAosOqc5IMvvuEl+rLcx7S3m3LVGTEQJk6MGmVFVzY/fd69w==','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'');
+INSERT INTO services_ssh VALUES(1,'',22,0,1,'False',0,0,'JXCNl6zAosOqc5IMvvuEl+rLcx7S3m3LVGTEQJk6MGmVFVzY/fd69w==','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'StrictModes no');
 CREATE TABLE IF NOT EXISTS "services_nfs" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "nfs_srv_servers" integer unsigned NOT NULL, "nfs_srv_udp" bool NOT NULL, "nfs_srv_allow_nonroot" bool NOT NULL, "nfs_srv_v4" bool NOT NULL, "nfs_srv_v4_v3owner" bool NOT NULL, "nfs_srv_v4_krb" bool NOT NULL, "nfs_srv_mountd_port" smallint NULL, "nfs_srv_rpcstatd_port" smallint NULL, "nfs_srv_rpclockd_port" smallint NULL, "nfs_srv_16" bool NOT NULL, "nfs_srv_mountd_log" bool NOT NULL, "nfs_srv_statd_lockd_log" bool NOT NULL, "nfs_srv_bindip" varchar(250) NOT NULL);
 INSERT INTO services_nfs VALUES(1,4,0,0,0,'False',0,NULL,NULL,NULL,'False','True','False','');
 CREATE TABLE IF NOT EXISTS "services_dynamicdns" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "ddns_provider" varchar(120) NOT NULL, "ddns_domain" varchar(120) NOT NULL, "ddns_username" varchar(120) NOT NULL, "ddns_password" varchar(120) NOT NULL, "ddns_checkip_ssl" bool NOT NULL, "ddns_checkip_server" varchar(150) NOT NULL, "ddns_checkip_path" varchar(150) NOT NULL, "ddns_ssl" bool NOT NULL, "ddns_custom_ddns_server" varchar(150) NOT NULL, "ddns_custom_ddns_path" varchar(150) NOT NULL, "ddns_period" integer NOT NULL);
