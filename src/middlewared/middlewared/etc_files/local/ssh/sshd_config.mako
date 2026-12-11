@@ -10,7 +10,17 @@
 	from middlewared.utils import filter_list
 
 	ssh_config = render_ctx['ssh.config']
-	strictmodes_set = bool(re.search(r'^\s*StrictModes\s+', ssh_config['options'], re.IGNORECASE | re.MULTILINE))
+	strictmodes = None
+	aux_lines = []
+	for line in ssh_config['options'].splitlines():
+		match = re.fullmatch(r'[ \t]*StrictModes[ \t]+(yes|no)[ \t]*(?:#.*)?', line, re.IGNORECASE)
+		if match:
+			if strictmodes is None:
+				strictmodes = match.group(1).lower()
+		else:
+			aux_lines.append(line)
+	strictmodes = strictmodes or 'no'
+	ssh_aux_options = '\n'.join(aux_lines)
 
 	os.makedirs('/root/.ssh', mode=0o700, exist_ok=True)
 	for p in ['/root/.ssh', '/root']:
@@ -98,10 +108,7 @@ PasswordAuthentication no
 GSSAPIAuthentication yes
 % endif
 PubkeyAuthentication yes
-% if not strictmodes_set:
-StrictModes no
-% endif
-% if twofactor_enabled or ad_allow_pam or ldap_enabled:
+StrictModes ${strictmodes}
 # These are forced to be enabled with 2FA
 UsePAM yes
 ## Motd is handled by pam_motd
@@ -127,4 +134,4 @@ Banner /etc/login_banner
 # in the config. User provided "Match" blocks,
 # for example, need to come AFTER the UsePam
 # line. Otherwise ssh service WILL NOT START.
-${ssh_config['options']}
+${ssh_aux_options}
