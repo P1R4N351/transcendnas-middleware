@@ -1,10 +1,16 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:License=LGPL-3.0-only
+## AI-NOTICE:Project=truenas-middleware
+## AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 <%
 	import os
 	import ipaddress
+	import re
 	import stat
 	from middlewared.utils import filter_list
 
 	ssh_config = render_ctx['ssh.config']
+	strictmodes_set = bool(re.search(r'^\s*StrictModes\s+', ssh_config['options'], re.IGNORECASE | re.MULTILINE))
 
 	os.makedirs('/root/.ssh', mode=0o700, exist_ok=True)
 	for p in ['/root/.ssh', '/root']:
@@ -92,7 +98,10 @@ PasswordAuthentication no
 GSSAPIAuthentication yes
 % endif
 PubkeyAuthentication yes
-
+% if not strictmodes_set:
+StrictModes no
+% endif
+% if twofactor_enabled or ad_allow_pam or ldap_enabled:
 # These are forced to be enabled with 2FA
 UsePAM yes
 ## Motd is handled by pam_motd
