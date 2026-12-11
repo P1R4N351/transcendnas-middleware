@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import enum
 import errno
 import ipaddress
@@ -68,15 +72,15 @@ class NFSModel(sa.Model):
 
     id = sa.Column(sa.Integer(), primary_key=True)
     nfs_srv_servers = sa.Column(sa.Integer(), nullable=True)
-    nfs_srv_allow_nonroot = sa.Column(sa.Boolean(), default=False)
+    nfs_srv_allow_nonroot = sa.Column(sa.Boolean(), default=True)
     nfs_srv_protocols = sa.Column(sa.JSON(list), default=[NFSProtocol.NFSv3, NFSProtocol.NFSv4])
     nfs_srv_v4_krb = sa.Column(sa.Boolean(), default=False)
     nfs_srv_bindip = sa.Column(sa.MultiSelectField())
-    nfs_srv_mountd_port = sa.Column(sa.SmallInteger(), nullable=True)
-    nfs_srv_rpcstatd_port = sa.Column(sa.SmallInteger(), nullable=True)
-    nfs_srv_rpclockd_port = sa.Column(sa.SmallInteger(), nullable=True)
+    nfs_srv_mountd_port = sa.Column(sa.SmallInteger(), nullable=True, default=892)
+    nfs_srv_rpcstatd_port = sa.Column(sa.SmallInteger(), nullable=True, default=662)
+    nfs_srv_rpclockd_port = sa.Column(sa.SmallInteger(), nullable=True, default=4045)
     nfs_srv_16 = sa.Column(sa.Boolean(), default=False)
-    nfs_srv_mountd_log = sa.Column(sa.Boolean(), default=True)
+    nfs_srv_mountd_log = sa.Column(sa.Boolean(), default=False)
     nfs_srv_statd_lockd_log = sa.Column(sa.Boolean(), default=False)
     nfs_srv_v4_domain = sa.Column(sa.String(120))
     nfs_srv_rdma = sa.Column(sa.Boolean(), default=False)
