@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import json
 import subprocess
 from pathlib import Path
@@ -137,9 +141,6 @@ class RDMAService(Service):
 
     @api_method(RdmaCapableProtocolsArgs, RdmaCapableProtocolsResult, roles=['NETWORK_INTERFACE_READ'])
     async def capable_protocols(self):
-        result = []
-        is_ent = await self.middleware.call('system.is_enterprise')
-        if is_ent and 'MINI' not in await self.middleware.call('truenas.get_chassis_hardware'):
-            if await self.middleware.call('rdma.get_link_choices', True):
-                result.extend([RDMAprotocols.NFS.value, RDMAprotocols.ISER.value])
-        return result
+        if await self.middleware.call('rdma.get_link_choices', True):
+            return [RDMAprotocols.NFS.value, RDMAprotocols.ISER.value]
+        return []
