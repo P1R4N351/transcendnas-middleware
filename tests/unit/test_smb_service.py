@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from middlewared.plugins.smb_.util_smbconf import generate_smb_conf_dict
 from middlewared.utils.directoryservices.constants import DSType
 
@@ -237,7 +241,7 @@ def test__base_smb():
     assert conf['zfs_core:zfs_block_cloning'] is False
 
 
-def test__base_smb_enterprise():
+def test__base_smb_zfs_extensions():
     conf = generate_smb_conf_dict(
         None, None, BASE_SMB_CONFIG, [],
         BIND_IP_CHOICES, BASE_IDMAP, True, SYSTEM_SECURITY_DEFAULT
