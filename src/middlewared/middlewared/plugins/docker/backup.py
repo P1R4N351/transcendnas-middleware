@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import errno
 import logging
 import os
@@ -68,7 +72,7 @@ class DockerService(Service):
         with open(os.path.join(backup_dir, 'docker_config.yaml'), 'w') as f:
             f.write(yaml.safe_dump(docker_config))
 
-        job.set_progress(95, 'Taking snapshot of ix-applications')
+        job.set_progress(95, 'Taking snapshot of ix-apps')
 
         self.middleware.call_sync(
             'zettarepl.create_recursive_snapshot_with_exclude', docker_config['dataset'],
