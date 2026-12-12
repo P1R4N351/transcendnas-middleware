@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 
 import middlewared.sqlalchemy as sa
@@ -91,14 +95,6 @@ class SystemGeneralService(ConfigService):
     async def _validate_ui_ports(self, verrors, ui_port, ui_httpsport):
         if ui_port == ui_httpsport:
             verrors.add('ui_port', 'Must be different from "ui_httpsport"')
-
-    @settings.fields_validator('ds_auth')
-    async def _validate_ds_auth(self, verrors, ds_auth):
-        if ds_auth and not await self.middleware.call('system.is_enterprise'):
-            verrors.add(
-                'ds_auth',
-                'Directory services authentication for UI and API access requires an Enterprise license.'
-            )
 
     @settings.fields_validator('kbdmap')
     async def _validate_kbdmap(self, verrors, kbdmap):
