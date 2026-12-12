@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 from copy import deepcopy
 import errno
@@ -1324,11 +1328,6 @@ class SharingSMBService(SharingService):
                 )
 
             if data['purpose'] == 'VEEAM_REPOSITORY_SHARE':
-                if not await self.middleware.call('system.is_enterprise'):
-                    verrors.add(
-                        f'{schema_name}.purpose',
-                        'Veeam repository shares require a TrueNAS enterprise license.'
-                    )
                 bsize = (await self.middleware.call('filesystem.statfs', data['path']))['blocksize']
                 if bsize != VEEAM_REPO_BLOCKSIZE:
                     verrors.add(

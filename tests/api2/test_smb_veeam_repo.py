@@ -1,7 +1,12 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 import pytest
 
 from middlewared.test.integration.assets.pool import dataset
+from middlewared.test.integration.assets.product import product_type
 from middlewared.test.integration.assets.smb import smb_share
 from middlewared.test.integration.utils import call
 
@@ -43,14 +48,15 @@ def test_record_size_smb_update_verror():
 
 
 def test_record_size_veeam_share():
-    with dataset('smb128k', data={'recordsize': '128K'}) as ds:
-        with smb_share(os.path.join('/mnt', ds), SHARE_NAME, options={
-            'purpose': 'VEEAM_REPOSITORY_SHARE',
-            'options': {}
-        }) as share:
-            smb_block_size = call('smb.getparm', 'block size', share['name'])
+    with product_type('COMMUNITY_EDITION'):
+        with dataset('smb128k', data={'recordsize': '128K'}) as ds:
+            with smb_share(os.path.join('/mnt', ds), SHARE_NAME, options={
+                'purpose': 'VEEAM_REPOSITORY_SHARE',
+                'options': {}
+            }) as share:
+                smb_block_size = call('smb.getparm', 'block size', share['name'])
 
-            assert smb_block_size == VEEAM_BLOCKSIZE
+                assert smb_block_size == VEEAM_BLOCKSIZE
 
 
 def test_veeam_alert():
