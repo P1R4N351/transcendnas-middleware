@@ -1,9 +1,15 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from middlewared.schema import accepts, Bool, Dict, Int, List, Password, Patch, Ref, returns, Str
 from middlewared.service import CallError, ConfigService, ValidationErrors, job, periodic, private
 import middlewared.sqlalchemy as sa
 from middlewared.utils import ProductName, BRAND
 from middlewared.utils.mako import get_template
 from middlewared.validators import Email
+from .mail_envelope import envelope_recipients
 
 from collections import deque
 from datetime import datetime, timedelta
@@ -376,7 +382,7 @@ class MailService(ConfigService):
                     # This is because FreeNAS doesn't run a full MTA.
                     # else:
                     #    server.connect()
-                    server.sendmail(from_addr.encode(), to, msg.as_string())
+                    server.sendmail(from_addr.encode(), envelope_recipients(msg), msg.as_string())
         except DenyNetworkActivity:
             self.logger.warning('Sending email denied')
             return False
@@ -445,7 +451,7 @@ class MailService(ConfigService):
                             # error
                             queue.message['From'] = self._from_addr(config)
                             server.sendmail(queue.message['From'].encode(),
-                                            queue.message['To'].split(', '),
+                                            envelope_recipients(queue.message),
                                             queue.message.as_string())
                 except DenyNetworkActivity:
                     # no reason to queue up email since network activity was
