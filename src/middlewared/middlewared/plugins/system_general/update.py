@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 
 import middlewared.sqlalchemy as sa
@@ -116,12 +120,6 @@ class SystemGeneralService(ConfigService):
 
         if data['ui_port'] == data['ui_httpsport']:
             verrors.add(f'{schema}.ui_port', 'Must be different from "ui_httpsport"')
-
-        if data['ds_auth'] and not await self.middleware.call('system.is_enterprise'):
-            verrors.add(
-               f'{schema}.ds_auth',
-               'Directory services authentication for UI and API access requires an Enterprise license.'
-            )
 
         language = data.get('language')
         system_languages = await self.middleware.call('system.general.language_choices')
