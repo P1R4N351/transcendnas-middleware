@@ -2,22 +2,19 @@
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
-from middlewared.api.base import BaseModel, Excluded, ForUpdateMetaclass, excluded_field, single_argument_args
+from middlewared.api.base import BaseModel, Excluded, ForUpdateMetaclass, NQN, excluded_field, single_argument_args
 
 __all__ = [
     "NVMetGlobalEntry",
     "NVMetGlobalUpdateArgs",
     "NVMetGlobalUpdateResult",
-    "NVMetGlobalAnaEnabledArgs",
-    "NVMetGlobalAnaEnabledResult",
-    "NVMetGlobalRDMAEnabledArgs",
-    "NVMetGlobalRDMAEnabledResult",
-    "NVMetSession"
+    "NVMetGlobalSessionsItem"
 ]
 
 
 class NVMetGlobalEntry(BaseModel):
     id: int
+    """Unique identifier for the NVMe-oF global configuration."""
     basenqn: str
     """
     NQN to be used as the prefix on the creation of a subsystem, if a subnqn is not supplied to `nvmet.subsys.create`.
@@ -25,18 +22,15 @@ class NVMetGlobalEntry(BaseModel):
     Modifying this value will *not* change the subnqn of any existing subsystems.
     """
     kernel: bool
-    """
-    Select the NVMe-oF backend.
-    """
+    """Select the NVMe-oF backend."""
     ana: bool
-    """
-    Asymmetric Namespace Access (ANA) enabled.
-    """
+    """Asymmetric Namespace Access (ANA) enabled."""
     rdma: bool
     """
     RDMA is enabled for NVMe-oF.
 
-    Enabling is limited to TrueNAS Enterprise-licensed systems and requires the system and network environment have Remote Direct Memory Access (RDMA)-capable hardware.
+    Enabling is limited to TrueNAS Enterprise-licensed systems and requires the system and network environment have \
+    Remote Direct Memory Access (RDMA)-capable hardware.
 
     Once enabled one or more `ports` may be configured with RDMA selected as the transport. See `nvmet.port.create`.
     """
@@ -51,31 +45,20 @@ class NVMetGlobalEntry(BaseModel):
 @single_argument_args('nvmet_update')
 class NVMetGlobalUpdateArgs(NVMetGlobalEntry, metaclass=ForUpdateMetaclass):
     id: Excluded = excluded_field()
+    basenqn: NQN
+    """
+    NQN to be used as the prefix on the creation of a subsystem, if a subnqn is not supplied to `nvmet.subsys.create`.
+
+    Modifying this value will *not* change the subnqn of any existing subsystems.
+    """
 
 
 class NVMetGlobalUpdateResult(BaseModel):
     result: NVMetGlobalEntry
+    """The updated NVMe-oF global configuration."""
 
 
-class NVMetGlobalAnaEnabledArgs(BaseModel):
-    pass
-
-
-class NVMetGlobalAnaEnabledResult(BaseModel):
-    result: bool
-    """ `True` if Asymmetric Namespace Access (ANA) is enabled. """
-
-
-class NVMetGlobalRDMAEnabledArgs(BaseModel):
-    pass
-
-
-class NVMetGlobalRDMAEnabledResult(BaseModel):
-    result: bool
-    """ `True` if Remote Direct Memory Access (RDMA) is enabled for NVMe-oF. """
-
-
-class NVMetSession(BaseModel):
+class NVMetGlobalSessionsItem(BaseModel):
     host_traddr: str
     """ Address of the connected host. For example an IP address."""
     hostnqn: str

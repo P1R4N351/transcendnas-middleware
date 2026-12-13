@@ -13,7 +13,6 @@ from middlewared.api.current import (NVMetPortSubsysCreateArgs,
                                      NVMetPortSubsysUpdateResult)
 from middlewared.service import CRUDService, ValidationErrors, private
 from middlewared.service_exception import MatchNotFound
-from .constants import PORT_TRTYPE
 from .mixin import NVMetStandbyMixin
 
 
@@ -31,7 +30,8 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
         namespace = 'nvmet.port_subsys'
         datastore = 'services.nvmet_port_subsys'
         datastore_prefix = 'nvmet_port_subsys_'
-        cli_namespace = 'sharing.nvmet.port_subsys'
+        datastore_extend_fk = ['port', 'subsys']
+        cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetPortSubsysEntry
 
@@ -58,7 +58,7 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
                 'datastore.insert', self._config.datastore, data,
                 {'prefix': self._config.datastore_prefix})
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
 
     @private
@@ -97,7 +97,7 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
                 {'prefix': self._config.datastore_prefix}
             )
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(id_)
 
     @api_method(
@@ -118,7 +118,7 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
         async with self._handle_standby_service_state(await self.middleware.call('nvmet.global.running')):
             rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return rv
 
     @private
@@ -153,6 +153,5 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
 
     def __audit_summary(self, data):
         port = data['port']
-        transport = PORT_TRTYPE.by_db(port['nvmet_port_addr_trtype']).api
-        port_summary = (f'{transport}:{port["nvmet_port_addr_traddr"]}:{port["nvmet_port_addr_trsvcid"]}')
-        return f'{port_summary}/{data["subsys"]["nvmet_subsys_name"]}'
+        port_summary = (f'{port["addr_trtype"]}:{port["addr_traddr"]}:{port["addr_trsvcid"]}')
+        return f'{port_summary}/{data["subsys"]["name"]}'

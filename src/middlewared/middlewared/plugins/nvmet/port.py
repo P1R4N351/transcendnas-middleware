@@ -32,8 +32,8 @@ class NVMetPortModel(sa.Model):
     id = sa.Column(sa.Integer(), primary_key=True)
     nvmet_port_index = sa.Column(sa.Integer(), unique=True)
     nvmet_port_addr_trtype = sa.Column(sa.Integer())
-    # addr_trsvcid port number for IPv4 | IPv6, but string for AF_IB
-    nvmet_port_addr_trsvcid = sa.Column(sa.String(255))
+    # addr_trsvcid port number for IPv4 | IPv6, but string for AF_IB, None for FC
+    nvmet_port_addr_trsvcid = sa.Column(sa.String(255), nullable=True, default=None)
     nvmet_port_addr_traddr = sa.Column(sa.String(255))
     nvmet_port_addr_adrfam = sa.Column(sa.Integer())
     nvmet_port_inline_data_size = sa.Column(sa.Integer(), nullable=True, default=None)
@@ -49,7 +49,6 @@ class NVMetPortService(CRUDService):
         datastore = 'services.nvmet_port'
         datastore_prefix = 'nvmet_port_'
         datastore_extend = 'nvmet.port.extend'
-        # cli_namespace = 'sharing.nvmet.port'
         cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetPortEntry
@@ -76,7 +75,7 @@ class NVMetPortService(CRUDService):
             'datastore.insert', self._config.datastore, data,
             {'prefix': self._config.datastore_prefix})
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
 
     @api_method(
@@ -104,7 +103,7 @@ class NVMetPortService(CRUDService):
             {'prefix': self._config.datastore_prefix}
         )
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(id_)
 
     @api_method(
@@ -122,8 +121,8 @@ class NVMetPortService(CRUDService):
         audit_callback(_port_summary(port))
 
         verrors = ValidationErrors()
-        port_subsys_ids = {x['id']: x['subsys']['nvmet_subsys_name'] for x in
-                           await self.middleware.call('nvmet.port_subsys.query', [['port_id', '=', id_]])}
+        port_subsys_ids = {x['id']: x['subsys']['name'] for x in
+                           await self.middleware.call('nvmet.port_subsys.query', [['port.id', '=', id_]])}
         if port_subsys_ids:
             if force:
                 await self.middleware.call('nvmet.port_subsys.delete_ids', list(port_subsys_ids))
@@ -142,7 +141,7 @@ class NVMetPortService(CRUDService):
 
         rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return rv
 
     @private
@@ -188,7 +187,7 @@ class NVMetPortService(CRUDService):
                                                                       {'select': ['id']})]
 
         if await self.middleware.call('nvmet.port_subsys.query',
-                                      [['port_id', 'in', port_ids]],
+                                      [['port.id', 'in', port_ids]],
                                       {'count': True}):
             return True
         return False
@@ -198,6 +197,8 @@ class NVMetPortService(CRUDService):
         """
         Return a dict with information about non_ana_port_ids, ana_port_ids and more.
 
+        If RDMA is disabled, then RDMA ports will be excluded.
+
         In addition to the global ANA setting, there is also a per-subsystem setting
         which, if used, will override whether ANA will be used for that particular
         subsystem.  It will only handle exceptions to the global setting.
@@ -205,7 +206,12 @@ class NVMetPortService(CRUDService):
         Referrals will be added between ports using the same transport, address family,
         and which are of the same ANA/non-ANA type.
         """
-        all_ports = {port['id']: port for port in await self.middleware.call('nvmet.port.query')}
+        if await self.middleware.call('nvmet.global.rdma_enabled'):
+            all_ports = {port['id']: port for port in await self.middleware.call('nvmet.port.query')}
+        else:
+            filters = [['addr_trtype', '!=', PORT_TRTYPE.RDMA.api]]
+            all_ports = {port['id']: port for port in await self.middleware.call('nvmet.port.query', filters)}
+
         all_port_ids = set(all_ports.keys())
         if not await self.middleware.call('failover.licensed'):
             # Simple case.  No ANA possible.
@@ -232,7 +238,7 @@ class NVMetPortService(CRUDService):
                             # to non_ana_port_ids
                             delta = {ps['port']['id'] for ps in
                                      await self.middleware.call('nvmet.port_subsys.query',
-                                                                [['subsys_id', '=', subsys_id]])}
+                                                                [['subsys.id', '=', subsys_id]])}
                             non_ana_port_ids = non_ana_port_ids | delta
                 else:
                     for subsys_id, subsys in subsystems.items():
@@ -241,7 +247,7 @@ class NVMetPortService(CRUDService):
                             # to ana_port_ids
                             delta = {ps['port']['id'] for ps in
                                      await self.middleware.call('nvmet.port_subsys.query',
-                                                                [['subsys_id', '=', subsys_id]])}
+                                                                [['subsys.id', '=', subsys_id]])}
                             ana_port_ids = ana_port_ids | delta
 
         # Calculate referrals
@@ -270,15 +276,14 @@ class NVMetPortService(CRUDService):
         }
 
     async def __validate(self, verrors, data, schema_name, old=None):
+        filters = [
+            ['addr_trtype', '=', data['addr_trtype']],
+            ['addr_traddr', '=', data['addr_traddr']],
+        ]
+        if data['addr_trtype'] != PORT_TRTYPE.FC.api:
+            filters.append(['addr_trsvcid', '=', data['addr_trsvcid']])
         try:
-            existing = await self.middleware.call('nvmet.port.query',
-                                                  [
-                                                      ['addr_trtype', '=', data['addr_trtype']],
-                                                      ['addr_traddr', '=', data['addr_traddr']],
-                                                      ['addr_trsvcid', '=', data['addr_trsvcid']]
-                                                  ],
-                                                  {'get': True}
-                                                  )
+            existing = await self.middleware.call('nvmet.port.query', filters, {'get': True})
         except MatchNotFound:
             existing = None
 
@@ -286,19 +291,19 @@ class NVMetPortService(CRUDService):
             # Create
             # Ensure that we're not duplicating an existing entry
             if existing:
-                verrors.add(schema_name,
-                            f'Port #{existing["index"]} uses the same transport/address')
+                verrors.add(f'{schema_name}.addr_traddr',
+                            'There already is a port using the same transport and address')
         else:
             # Update.
             # Ensure that we're not duplicating an existing entry
             if existing and data['id'] != existing['id']:
-                verrors.add(schema_name,
-                            f'Port #{existing["index"]} uses the same transport/address')
+                verrors.add(f'{schema_name}.addr_traddr',
+                            'There already is a port using the same transport and address')
 
             # If subsystems are attached and service running then can only change
             # items if disabled.  Except enabled flag.
             if await self.middleware.call('nvmet.port_subsys.query',
-                                          [['port_id', '=', old['id']]],
+                                          [['port.id', '=', old['id']]],
                                           {'count': True}):
                 # Have some subsystems attached to the port
                 if old['enabled'] and await self.middleware.call('nvmet.global.running'):
@@ -309,13 +314,13 @@ class NVMetPortService(CRUDService):
                             continue
                         if data[key] == oldvalue:
                             continue
-                        verrors.add(schema_name,
+                        verrors.add(f'{schema_name}.{key}',
                                     f'Cannot change {key} on an active port.  Disable first to allow change.')
 
         if data.get('addr_trtype') == 'RDMA':
             available_rdma_protocols = await self.middleware.call('rdma.capable_protocols')
             if RDMAprotocols.NVMET.value not in available_rdma_protocols:
-                verrors.add(schema_name,
+                verrors.add(f'{schema_name}.addr_trtype',
                             "This platform cannot support NVMe-oF(RDMA) or is missing an RDMA capable NIC.")
 
     @api_method(NVMetPortTransportAddressChoicesArgs, NVMetPortTransportAddressChoicesResult)
@@ -355,6 +360,14 @@ class NVMetPortService(CRUDService):
                 if RDMAprotocols.NVMET.value not in await self.middleware.call('rdma.capable_protocols'):
                     return choices
                 rdma_netdevs = [link['netdev'] for link in await self.middleware.call('rdma.get_link_choices', True)]
+                vlans = await self.middleware.call(
+                    'interface.query',
+                    [
+                        ['type', '=', 'VLAN'],
+                        ['vlan_parent_interface', 'in', rdma_netdevs]
+                    ],
+                    {'select': ['aliases', 'failover_aliases', 'failover_virtual_aliases']}
+                )
 
                 if force_ana or (await self.middleware.call('nvmet.global.config'))['ana']:
                     # If ANA is enabled we actually want to show the user the IPs of each node
@@ -368,6 +381,16 @@ class NVMetPortService(CRUDService):
                     for i in await self.middleware.call('datastore.query', 'network.alias', filters):
                         if i['alias_interface'].get('int_interface') in rdma_netdevs:
                             choices[i['alias_vip']] = f'{i["alias_address"]}/{i["alias_address_b"]}'
+
+                    for vlan in vlans:
+                        try:
+                            addr = vlan['aliases'][0]['address']
+                            addr_b = vlan['failover_aliases'][0]['address']
+                            addr_fo = vlan['failover_virtual_aliases'][0]['address']
+                            if addr and addr_b and addr_fo:
+                                choices[addr_fo] = f'{addr}/{addr_b}'
+                        except (KeyError, IndexError):
+                            pass
                 else:
                     filters = [('name', 'in', rdma_netdevs)]
                     if await self.middleware.call('failover.licensed'):
@@ -375,11 +398,27 @@ class NVMetPortService(CRUDService):
                         for i in await self.middleware.call('interface.query', filters):
                             for alias in i.get('failover_virtual_aliases') or []:
                                 choices[alias['address']] = alias['address']
+
+                        for vlan in vlans:
+                            try:
+                                addr_fo = vlan['failover_virtual_aliases'][0]['address']
+                                if addr_fo:
+                                    choices[addr_fo] = addr_fo
+                            except (KeyError, IndexError):
+                                pass
                     else:
                         # Non-HA system should offer all addresses
                         for i in await self.middleware.call('interface.query', filters):
                             for alias in i['aliases']:
                                 choices[alias['address']] = alias['address']
+
+                        for vlan in vlans:
+                            try:
+                                addr = vlan['aliases'][0]['address']
+                                if addr:
+                                    choices[addr] = addr
+                            except (KeyError, IndexError):
+                                pass
 
                 return choices
 

@@ -44,7 +44,7 @@ def upgrade():
                     sa.Column('id', sa.Integer(), nullable=False),
                     sa.Column('nvmet_port_index', sa.Integer(), nullable=False),
                     sa.Column('nvmet_port_addr_trtype', sa.Integer(), nullable=False),
-                    sa.Column('nvmet_port_addr_trsvcid', sa.String(length=255), nullable=False),
+                    sa.Column('nvmet_port_addr_trsvcid', sa.String(length=255), nullable=True),
                     sa.Column('nvmet_port_addr_traddr', sa.String(length=255), nullable=False),
                     sa.Column('nvmet_port_addr_adrfam', sa.Integer(), nullable=False),
                     sa.Column('nvmet_port_inline_data_size', sa.Integer(), nullable=True),

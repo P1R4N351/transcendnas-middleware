@@ -10,6 +10,10 @@ from middlewared.api.current import (NVMetHostCreateArgs,
                                      NVMetHostCreateResult,
                                      NVMetHostDeleteArgs,
                                      NVMetHostDeleteResult,
+                                     NVMetHostDhchapDhgroupChoicesArgs,
+                                     NVMetHostDhchapDhgroupChoicesResult,
+                                     NVMetHostDhchapHashChoicesArgs,
+                                     NVMetHostDhchapHashChoicesResult,
                                      NVMetHostEntry,
                                      NVMetHostGenerateKeyArgs,
                                      NVMetHostGenerateKeyResult,
@@ -39,7 +43,7 @@ class NVMetHostService(CRUDService):
         datastore = 'services.nvmet_host'
         datastore_prefix = 'nvmet_host_'
         datastore_extend = 'nvmet.host.extend'
-        cli_namespace = 'sharing.nvmet.host'
+        cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetHostEntry
 
@@ -64,7 +68,7 @@ class NVMetHostService(CRUDService):
             'datastore.insert', self._config.datastore, data,
             {'prefix': self._config.datastore_prefix})
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
 
     @api_method(
@@ -92,7 +96,7 @@ class NVMetHostService(CRUDService):
             {'prefix': self._config.datastore_prefix}
         )
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(id_)
 
     @api_method(
@@ -110,8 +114,8 @@ class NVMetHostService(CRUDService):
         host = await self.get_instance(id_)
         audit_callback(host['hostnqn'])
 
-        host_subsys_ids = {x['id']: x['subsys']['nvmet_subsys_name'] for x in
-                           await self.middleware.call('nvmet.host_subsys.query', [['host_id', '=', id_]])}
+        host_subsys_ids = {x['id']: x['subsys']['name'] for x in
+                           await self.middleware.call('nvmet.host_subsys.query', [['host.id', '=', id_]])}
         if host_subsys_ids:
             if force:
                 await self.middleware.call('nvmet.host_subsys.delete_ids', list(host_subsys_ids))
@@ -129,7 +133,7 @@ class NVMetHostService(CRUDService):
         verrors.check()
 
         rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return rv
 
     @private
@@ -189,3 +193,18 @@ class NVMetHostService(CRUDService):
                 f'Failed to key with exit code ({cp.returncode}): {cp.stderr.decode()}'
             )
         return key
+
+    @api_method(NVMetHostDhchapDhgroupChoicesArgs, NVMetHostDhchapDhgroupChoicesResult)
+    async def dhchap_dhgroup_choices(self):
+        """
+        Returns possible choices for `dhchap_dhgroup` attribute of `host` create and update.
+        None is an additional choice.
+        """
+        return ['2048-BIT', '3072-BIT', '4096-BIT', '6144-BIT', '8192-BIT']
+
+    @api_method(NVMetHostDhchapHashChoicesArgs, NVMetHostDhchapHashChoicesResult)
+    async def dhchap_hash_choices(self):
+        """
+        Returns possible choices for `dhchap_hash` attribute of `host` create and update.
+        """
+        return ['SHA-256', 'SHA-384', 'SHA-512']

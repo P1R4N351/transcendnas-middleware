@@ -29,7 +29,8 @@ class NVMetHostSubsysService(CRUDService):
         namespace = 'nvmet.host_subsys'
         datastore = 'services.nvmet_host_subsys'
         datastore_prefix = 'nvmet_host_subsys_'
-        cli_namespace = 'sharing.nvmet.host_subsys'
+        datastore_extend_fk = ['host', 'subsys']
+        cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetHostSubsysEntry
 
@@ -54,7 +55,7 @@ class NVMetHostSubsysService(CRUDService):
             'datastore.insert', self._config.datastore, data,
             {'prefix': self._config.datastore_prefix})
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
 
     @private
@@ -92,7 +93,7 @@ class NVMetHostSubsysService(CRUDService):
             {'prefix': self._config.datastore_prefix}
         )
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(id_)
 
     @api_method(
@@ -113,7 +114,7 @@ class NVMetHostSubsysService(CRUDService):
 
         rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return rv
 
     @private
@@ -147,4 +148,4 @@ class NVMetHostSubsysService(CRUDService):
                         f"This record already exists (Host ID: {host_id}/Subsystem ID: {subsys_id})")
 
     def __audit_summary(self, data):
-        return f'{data["host"]["nvmet_host_hostnqn"]}/{data["subsys"]["nvmet_subsys_name"]}'
+        return f'{data["host"]["hostnqn"]}/{data["subsys"]["name"]}'

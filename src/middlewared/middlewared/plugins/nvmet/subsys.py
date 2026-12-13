@@ -2,7 +2,6 @@
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
-import secrets
 from functools import cache
 
 import middlewared.sqlalchemy as sa
@@ -15,10 +14,16 @@ from middlewared.api.current import (NVMetSubsysCreateArgs,
                                      NVMetSubsysUpdateArgs,
                                      NVMetSubsysUpdateResult)
 from middlewared.service import CallError, CRUDService, ValidationErrors, private
+from middlewared.utils import secrets
 from .mixin import NVMetStandbyMixin
 
 SERIAL_RETRIES = 10
 MAX_NQN_LEN = 223
+MAX_MODEL_LEN = 40
+
+EXTENDED_CONTEXT_KEY_HOSTS = 'hosts'
+EXTENDED_CONTEXT_KEY_NAMESPACES = 'namespaces'
+EXTENDED_CONTEXT_KEY_PORTS = 'ports'
 
 
 class NVMetSubsysModel(sa.Model):
@@ -41,7 +46,9 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         namespace = 'nvmet.subsys'
         datastore = 'services.nvmet_subsys'
         datastore_prefix = 'nvmet_subsys_'
-        cli_namespace = 'sharing.nvmet.subsys'
+        datastore_extend_context = "nvmet.subsys.extend_context"
+        datastore_extend = "nvmet.subsys.extend"
+        cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetSubsysEntry
 
@@ -71,7 +78,7 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
             'datastore.insert', self._config.datastore, data,
             {'prefix': self._config.datastore_prefix})
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
 
     @api_method(
@@ -99,7 +106,7 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
                 {'prefix': self._config.datastore_prefix}
             )
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(id_)
 
     @api_method(
@@ -137,7 +144,7 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
                                 f'Subsystem {subsys["name"]} contains {count} namespaces: {",".join(names)}{postfix}')
 
         port_subsys_ids = [x['id'] for x in await self.middleware.call('nvmet.port_subsys.query',
-                                                                       [['subsys_id', '=', id_]],
+                                                                       [['subsys.id', '=', id_]],
                                                                        {'select': ['id']})]
         if port_subsys_ids:
             if force:
@@ -151,7 +158,7 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
 
         # We will allow a subsys to be deleted, even if it currently has allowed_hosts configured
         host_subsys_ids = [x['id'] for x in await self.middleware.call('nvmet.host_subsys.query',
-                                                                       [['subsys_id', '=', id_]],
+                                                                       [['subsys.id', '=', id_]],
                                                                        {'select': ['id']})]
         if host_subsys_ids:
             await self.middleware.call('nvmet.host_subsys.delete_ids', host_subsys_ids)
@@ -159,8 +166,31 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         async with self._handle_standby_service_state(await self.middleware.call('nvmet.global.running')):
             rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return rv
+
+    @private
+    async def extend_context(self, rows, extra):
+        if extra.get('verbose'):
+            return {
+                EXTENDED_CONTEXT_KEY_HOSTS: await self.middleware.call('nvmet.host_subsys.query'),
+                EXTENDED_CONTEXT_KEY_NAMESPACES: await self.middleware.call('nvmet.namespace.query'),
+                EXTENDED_CONTEXT_KEY_PORTS: await self.middleware.call('nvmet.port_subsys.query'),
+            }
+        return {}
+
+    @private
+    async def extend(self, data, context):
+        if context:
+            subsys_id = data['id']
+            data['hosts'] = [item['host']['id'] for item in
+                             context[EXTENDED_CONTEXT_KEY_HOSTS] if item['subsys']['id'] == subsys_id]
+            data['ports'] = [item['port']['id'] for item in
+                             context[EXTENDED_CONTEXT_KEY_PORTS] if item['subsys']['id'] == subsys_id]
+            data['namespaces'] = [item['id'] for item in
+                                  context[EXTENDED_CONTEXT_KEY_NAMESPACES] if item['subsys']['id'] == subsys_id]
+
+        return data
 
     @private
     async def subsys_serial(self, serial):
@@ -188,6 +218,12 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         await self._ensure_unique(verrors, schema_name, 'name', data['name'], id_)
         data['serial'] = await self.subsys_serial(data.get('serial'))
         data['subnqn'] = await self.subsys_subnqn(data.get('subnqn'), data.get('name', ''))
+        if data['ana'] is not None:
+            if not await self.middleware.call('failover.licensed'):
+                verrors.add(
+                    f'{schema_name}.ana',
+                    'This platform does not support Asymmetric Namespace Access(ANA).'
+                )
 
     @private
     @cache
@@ -200,11 +236,11 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
             system_product = dmiinfo.get('system-product-name', '')
 
         if vendor:
-            return system_product or vendor
+            return (system_product or vendor)[:MAX_MODEL_LEN]
         else:
             if system_product.lower().startswith('truenas'):
-                return system_product
-            return f'TrueNAS {system_product}'
+                return system_product[:MAX_MODEL_LEN]
+            return f'TrueNAS {system_product}'[:MAX_MODEL_LEN]
 
     @private
     @cache

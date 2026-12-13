@@ -8,6 +8,7 @@ import subprocess
 import uuid
 
 import middlewared.sqlalchemy as sa
+from asyncio import Lock
 from middlewared.api import api_method
 from middlewared.api.current import (NVMetNamespaceCreateArgs,
                                      NVMetNamespaceCreateResult,
@@ -17,6 +18,7 @@ from middlewared.api.current import (NVMetNamespaceCreateArgs,
                                      NVMetNamespaceUpdateArgs,
                                      NVMetNamespaceUpdateResult)
 from middlewared.plugins.zfs_.utils import zvol_name_to_path, zvol_path_to_name
+from middlewared.plugins.zfs_.validation_utils import validate_dataset_name
 from middlewared.service import SharingService, ValidationErrors, private
 from middlewared.service_exception import CallError, MatchNotFound
 from .constants import NAMESPACE_DEVICE_TYPE
@@ -26,6 +28,18 @@ from .kernel import resize_namespace as kernel_resize_namespace
 
 UUID_GENERATE_RETRIES = 10
 NSID_SEARCH_RANGE = 0xFFFF  # This is much less than NSID, but good enough for practical purposes.
+NSID_LOCK = Lock()
+
+
+def remove_file(data: dict) -> bool:
+    if data['device_type'] == 'FILE':
+        try:
+            os.unlink(data['device_path'])
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            return e
+    return True
 
 
 class NVMetNamespaceModel(sa.Model):
@@ -58,7 +72,8 @@ class NVMetNamespaceService(SharingService):
         datastore = 'services.nvmet_namespace'
         datastore_prefix = 'nvmet_namespace_'
         datastore_extend = 'nvmet.namespace.extend'
-        cli_namespace = 'sharing.nvmet.namespace'
+        datastore_extend_fk = ['subsys']
+        cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetNamespaceEntry
 
@@ -76,18 +91,21 @@ class NVMetNamespaceService(SharingService):
         """
         verrors = ValidationErrors()
         await self.__validate(verrors, data, 'nvmet_namespace_create')
+        verrors.check()
+
         await self.middleware.call('nvmet.namespace.save_file', data, 'nvmet_namespace_create', verrors)
         verrors.check()
 
-        if not data.get('nsid'):
-            data['nsid'] = await self.__get_next_nsid(data['subsys_id'])
+        async with NSID_LOCK:
+            if not data.get('nsid'):
+                data['nsid'] = await self.__get_next_nsid(data['subsys_id'])
 
-        await self.compress(data)
-        data['id'] = await self.middleware.call(
-            'datastore.insert', self._config.datastore, data,
-            {'prefix': self._config.datastore_prefix})
+            await self.compress(data)
+            data['id'] = await self.middleware.call(
+                'datastore.insert', self._config.datastore, data,
+                {'prefix': self._config.datastore_prefix})
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
 
     @api_method(
@@ -107,6 +125,8 @@ class NVMetNamespaceService(SharingService):
 
         verrors = ValidationErrors()
         await self.__validate(verrors, new, 'nvmet_namespace_update', old=old)
+        verrors.check()
+
         await self.middleware.call('nvmet.namespace.save_file', new, 'nvmet_namespace_update', verrors, old)
         verrors.check()
 
@@ -116,7 +136,7 @@ class NVMetNamespaceService(SharingService):
             {'prefix': self._config.datastore_prefix}
         )
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(id_)
 
     @api_method(
@@ -134,13 +154,15 @@ class NVMetNamespaceService(SharingService):
         audit_callback(self.__audit_summary(data))
 
         if remove:
-            delete = await self.remove_file(data)
-            if delete is not True:
-                raise CallError('Failed to remove namespace file')
+            delete = await self.middleware.run_in_thread(remove_file, data)
+            if isinstance(delete, Exception):
+                # exception type is caught and returned in the
+                # event an unexpected error happens
+                raise CallError(f'Failed to remove namespace file: {delete!r}')
 
         rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
-        await self._service_change('nvmet', 'reload')
+        await self.middleware.call('nvmet.global.reload')
         return rv
 
     @private
@@ -201,16 +223,17 @@ class NVMetNamespaceService(SharingService):
                                         'Shrinking an namespace file is not allowed. This can lead to data loss.')
 
     @private
-    async def remove_file(self, data):
-        if data['device_type'] == 'FILE':
-            try:
-                os.unlink(data['device_path'])
-            except FileNotFoundError:
-                pass
-            except Exception as e:
-                return e
-
-        return True
+    def _is_dataset_path(self, pathstr: str) -> bool:
+        if not pathstr.startswith('/mnt'):
+            return False
+        root_dev = os.stat('/mnt').st_dev
+        path = pathlib.Path(pathstr)
+        if path.exists():
+            return path.stat().st_dev != root_dev
+        elif path.parent.exists():
+            return path.parent.stat().st_dev != root_dev
+        else:
+            return False
 
     @private
     def clean_type_and_path(self, data, schema_name, verrors):
@@ -228,9 +251,13 @@ class NVMetNamespaceService(SharingService):
                     verrors.add(f'{schema_name}.device_path',
                                 f'ZVOL device_path must start with "zvol/": {device_path}')
             case 'FILE':
-                if not device_path.startswith('/mnt/'):
+                if not self._is_dataset_path(device_path):
                     verrors.add(f'{schema_name}.device_path',
-                                f'FILE device_path must start with "/mnt/": {device_path}')
+                                'FILE device_path must reside in an existing directory '
+                                f'on a dataset: {device_path}')
+                elif os.path.isdir(device_path):
+                    verrors.add(f'{schema_name}.device_path',
+                                f'FILE device_path must not be a directory: {device_path}')
             case _:
                 verrors.add(f'{schema_name}.device_type', 'Invalid device_type supplied')
 
@@ -267,7 +294,7 @@ class NVMetNamespaceService(SharingService):
             _filter.append(('id', '!=', old['id']))
         existing = await self.query(_filter, {'force_sql_filters': True})
         if existing:
-            existing_name = existing[0]['subsys']['nvmet_subsys_name']
+            existing_name = existing[0]['subsys']['name']
             verrors.add(f'{schema_name}.device_path',
                         f"This device_path already used by subsystem: {existing_name}")
         # Next check iscsi.extent
@@ -313,7 +340,7 @@ class NVMetNamespaceService(SharingService):
         raise CallError(f'Failed to generate a {key} for subsystem')
 
     def __audit_summary(self, data):
-        return f'{data["subsys"]["nvmet_subsys_name"]}/{data["nsid"]}'
+        return f'{data["subsys"]["name"]}/{data["nsid"]}'
 
     async def __get_next_nsid(self, subsys_id):
         existing = {ns['nsid'] for ns in await self.middleware.call(f'{self._config.namespace}.query',
@@ -354,17 +381,43 @@ class NVMetNamespaceService(SharingService):
                 await self.middleware.run_in_thread(kernel_resize_namespace, data)
 
     @private
-    async def sharing_task_determine_locked(self, data, locked_datasets):
-        """
-        `mountpoint` attribute of zvol will be unpopulated and so we
-        first try direct comparison between the two strings.
-
-        The parent dataset of a zvol may also be locked, which renders
-        the zvol inaccessible as well, and so we need to continue to the
-        common check for whether the path is in the locked datasets.
-        """
+    async def sharing_task_determine_locked(self, data):
+        """Determine if this namespace is in a locked path"""
         path = await self.get_path_field(data)
-        if data['device_type'] == 'ZVOL' and any(path == os.path.join('/mnt', d['id']) for d in locked_datasets):
-            return True
+        if data['device_type'] == 'FILE':
+            for component in pathlib.Path(path.removeprefix('/mnt/')).parents:
+                c = component.as_posix()
+                # walk up the path starting from right to left
+                # if the component of the path isn't a valid
+                # zfs filesystem name, then we make the
+                # assumption that it _CANT_ be a filesystem
+                # and so we move up to the next path.
+                if validate_dataset_name(c):
+                    return await self.middleware.call(
+                        'pool.dataset.path_in_locked_datasets',
+                        c
+                    )
+        return await self.middleware.call(
+            'pool.dataset.path_in_locked_datasets',
+            path
+        )
 
-        return await self.middleware.call('pool.dataset.path_in_locked_datasets', path, locked_datasets)
+    @private
+    async def resync_lun_size_for_zvol(self, zvol_id):
+        if not await self.middleware.call('service.started', 'nvmet'):
+            return
+
+        namespaces = await self.middleware.call(
+            'nvmet.namespace.query', [['enabled', '=', True],
+                                      ['locked', '=', False],
+                                      ['device_type', '=', 'ZVOL'],
+                                      ['device_path', '=', f'zvol/{zvol_id}']])
+        if not namespaces:
+            return
+
+        ns = namespaces[0]
+        try:
+            await self.middleware.call('nvmet.namespace.resize_namespace', ns['id'])
+        except Exception:
+            self.logger.warning('Failed to resync lun size for subnqn %r nsid %r (ID %r)',
+                                ns['subsys']['subnqn'], ns['nsid'], ns['id'], exc_info=True)
