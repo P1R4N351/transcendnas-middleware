@@ -1,4 +1,8 @@
 
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import pytest
 
 from middlewared.plugins.apps.schema_normalization import AppSchemaService
@@ -123,6 +127,26 @@ from middlewared.pytest.unit.middleware import Middleware
             'nvidia_gpu_selection': {}
         }
 
+    ),
+    (
+        [
+            {
+                'pci_slot': '0000:02:00.0',
+                'vendor': 'NVIDIA',
+                'vendor_specific_config': {'uuid': 'GPU-current'},
+                'error': None,
+            }
+        ],
+        {
+            'use_all_gpus': False,
+            'kfd_device_exists': False,
+            'nvidia_gpu_selection': {'0000:02:00.0': {'use_gpu': True, 'uuid': 'GPU-replaced'}},
+        },
+        {
+            'use_all_gpus': False,
+            'kfd_device_exists': False,
+            'nvidia_gpu_selection': {'0000:02:00.0': {'use_gpu': True, 'uuid': 'GPU-current'}},
+        }
     )
 ])
 @pytest.mark.asyncio
