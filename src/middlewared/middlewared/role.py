@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from collections import defaultdict
 from dataclasses import dataclass, field
 from middlewared.utils.privilege_constants import ALLOW_LIST_FULL_ADMIN
@@ -173,14 +177,18 @@ ROLES = {
 
     'SHARING_NFS_READ': Role(),
     'SHARING_NFS_WRITE': Role(includes=['SHARING_NFS_READ']),
+    'SHARING_NVME_TARGET_READ': Role(),
+    'SHARING_NVME_TARGET_WRITE': Role(includes=['SHARING_NVME_TARGET_READ']),
     'SHARING_SMB_READ': Role(),
     'SHARING_SMB_WRITE': Role(includes=['SHARING_SMB_READ']),
     'SHARING_READ': Role(includes=['SHARING_ISCSI_READ',
                                    'SHARING_NFS_READ',
+                                   'SHARING_NVME_TARGET_READ',
                                    'SHARING_SMB_READ',
                                    'SHARING_FTP_READ']),
     'SHARING_WRITE': Role(includes=['SHARING_ISCSI_WRITE',
                                     'SHARING_NFS_WRITE',
+                                    'SHARING_NVME_TARGET_WRITE',
                                     'SHARING_SMB_WRITE',
                                     'SHARING_FTP_WRITE']),
 
