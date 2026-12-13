@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 from copy import deepcopy
 import errno
@@ -175,7 +179,6 @@ class SMBService(ConfigService):
         smb_config = self.middleware.call_sync('smb.config')
         smb_shares = self.middleware.call_sync('sharing.smb.query')
         bind_ip_choices = self.middleware.call_sync('smb.bindip_choices')
-        is_enterprise = self.middleware.call_sync('system.is_enterprise')
         security_config = self.middleware.call_sync('system.security.config')
         veeam_repo_errors = []
 
@@ -203,6 +206,7 @@ class SMBService(ConfigService):
         else:
             self.middleware.call_sync('alert.oneshot_delete', 'SMBVeeamFastClone')
 
+        # ZFS SMB extensions are available in every Golden Gate edition.
         return generate_smb_conf_dict(
             ds_type,
             ds_config,
@@ -210,7 +214,7 @@ class SMBService(ConfigService):
             smb_shares,
             bind_ip_choices,
             idmap_config,
-            is_enterprise,
+            True,
             security_config,
         )
 
@@ -1324,11 +1328,6 @@ class SharingSMBService(SharingService):
                 )
 
             if data['purpose'] == 'VEEAM_REPOSITORY_SHARE':
-                if not await self.middleware.call('system.is_enterprise'):
-                    verrors.add(
-                        f'{schema_name}.purpose',
-                        'Veeam repository shares require a TrueNAS enterprise license.'
-                    )
                 bsize = (await self.middleware.call('filesystem.statfs', data['path']))['blocksize']
                 if bsize != VEEAM_REPO_BLOCKSIZE:
                     verrors.add(

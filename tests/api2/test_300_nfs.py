@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import contextlib
 import ipaddress
 import os
@@ -1865,14 +1869,13 @@ class TestNFSops:
             )
         ]
 
-        with mock("system.is_enterprise", return_value=True):
-            with mock("rdma.capable_protocols", return_value=['NFS']):
-                with nfs_config():
-                    call("nfs.update", {"rdma": True})
-                    s = parse_server_config()
-                    assert s['nfsd']['rdma'] == 'y', str(s)
-                    # 20049 is the default port for NFS over RDMA.
-                    assert s['nfsd']['rdma-port'] == '20049', str(s)
+        with mock("rdma.capable_protocols", return_value=['NFS']):
+            with nfs_config():
+                call("nfs.update", {"rdma": True})
+                s = parse_server_config()
+                assert s['nfsd']['rdma'] == 'y', str(s)
+                # 20049 is the default port for NFS over RDMA.
+                assert s['nfsd']['rdma-port'] == '20049', str(s)
 
     def test_prevent_shell_changes(self, start_nfs):
         '''

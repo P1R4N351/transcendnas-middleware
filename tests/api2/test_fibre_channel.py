@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import contextlib
 import copy
 import errno
@@ -529,10 +533,9 @@ class AbstractFibreChannel:
         # Make sure iSCSI service is not running.  Would go boom
         assert call('service.query', [['service', '=', 'iscsitarget']], {'get': True})['state'] == 'STOPPED'
         with mock('fc.capable', return_value=True):
-            with mock('system.feature_enabled', args=['FIBRECHANNEL',], return_value=True):
-                call('fc.fc_host.reset_wired', True)
-                with mock_ports(self.NODE_A_PORTS, self.NODE_B_PORTS):
-                    yield
+            call('fc.fc_host.reset_wired', True)
+            with mock_ports(self.NODE_A_PORTS, self.NODE_B_PORTS):
+                yield
 
     @pytest.fixture(scope='class')
     def fibre_channel_wired(self, fibre_channel_hardware):

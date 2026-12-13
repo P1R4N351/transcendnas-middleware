@@ -1,4 +1,7 @@
-from ixhardware.chassis import TRUENAS_UNKNOWN
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
 from middlewared.service import private, Service
 
@@ -11,18 +14,14 @@ class VirtLicenseGlobalService(Service):
     @private
     async def license_active(self, instance_type=None):
         """
-        If this is iX enterprise hardware and has NOT been licensed to run virt plugin
-        then this will return False, otherwise this will return true.
+        Single-controller workloads are available regardless of chassis brand.
+        Preserve feature restrictions when licensed HA is active.
         """
-        system_chassis = await self.middleware.call('truenas.get_chassis_hardware')
-        if system_chassis == TRUENAS_UNKNOWN or 'MINI' in system_chassis:
-            # 1. if it's not iX branded hardware
-            # 2. OR if it's a MINI, then allow containers/vms
+        if not await self.middleware.call('failover.licensed'):
             return True
 
         license_ = await self.middleware.call('system.license')
         if license_ is None:
-            # it's iX branded hardware but has no license
             return False
 
         if instance_type is None:

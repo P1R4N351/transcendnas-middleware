@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 import re
 import socket
@@ -230,7 +234,4 @@ class ISCSIGlobalService(SystemServiceService):
         """
         Returns whether iSER is enabled or not.
         """
-        if not await self.middleware.call('system.is_enterprise'):
-            return False
-
         return (await self.middleware.call('iscsi.global.config'))['iser']

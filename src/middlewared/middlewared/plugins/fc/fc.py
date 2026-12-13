@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os.path
 import re
 import subprocess
@@ -30,14 +34,9 @@ class FCService(Service):
     )
     async def capable(self):
         """
-        Returns True if the system is licensed for FIBRECHANNEL and contains
-        one or more Fibre Channel cards.  False otherwise.
+        Returns True when a supported Fibre Channel card is present.
         """
-        if await self.middleware.call('system.is_enterprise'):
-            if await self.middleware.call('system.feature_enabled', 'FIBRECHANNEL'):
-                if await self.middleware.call('fc.hba_present'):
-                    return True
-        return False
+        return await self.middleware.call('fc.hba_present')
 
     @cache
     def hba_present(self):
