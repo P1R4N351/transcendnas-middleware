@@ -1,3 +1,7 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:License=LGPL-3.0-only
+## AI-NOTICE:Project=truenas-middleware
+## AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 <%
     import pathlib
     import shutil
@@ -37,6 +41,9 @@
 #
 # TrueNAS configuration file for NFS
 #
+[general]
+pipefs-directory = /run/rpc_pipefs
+
 [nfsd]
 scope = ${scope}
 syslog = 1
