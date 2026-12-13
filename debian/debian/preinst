@@ -1,5 +1,26 @@
 #!/bin/sh -ex
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
-mkdir -p /var/lib/ssl
-mv /usr/lib/ssl/fipsmodule.cnf /var/lib/ssl/fipsmodule.cnf
-ln -s /var/lib/ssl/fipsmodule.cnf /usr/lib/ssl/fipsmodule.cnf
+mkdir -p /var/lib/ssl /usr/lib/ssl
+
+# A fresh Debian 13 installation has no generated FIPS configuration yet.
+# Keep an existing configuration when this package is installed as an upgrade.
+if [ -e /usr/lib/ssl/fipsmodule.cnf ] && [ ! -L /usr/lib/ssl/fipsmodule.cnf ]; then
+    if [ -e /var/lib/ssl/fipsmodule.cnf ]; then
+        if ! cmp -s /usr/lib/ssl/fipsmodule.cnf /var/lib/ssl/fipsmodule.cnf; then
+            echo 'Conflicting OpenSSL FIPS configurations; preserving both files' >&2
+            exit 1
+        fi
+        rm /usr/lib/ssl/fipsmodule.cnf
+    else
+        mv /usr/lib/ssl/fipsmodule.cnf /var/lib/ssl/fipsmodule.cnf
+    fi
+fi
+
+if [ ! -e /var/lib/ssl/fipsmodule.cnf ]; then
+    : > /var/lib/ssl/fipsmodule.cnf
+fi
+ln -sfn /var/lib/ssl/fipsmodule.cnf /usr/lib/ssl/fipsmodule.cnf
