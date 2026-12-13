@@ -85,6 +85,10 @@ class PyRenderer(object):
 class EtcService(Service):
 
     GROUPS = {
+        'smartd': [
+            {'type': 'mako', 'path': 'default/smartmontools'},
+            {'type': 'py', 'path': 'smartd'},
+        ],
         'audit': {
             'ctx': [{'method': 'system.security.config'}],
             'entries': [

@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from middlewared.api import api_method
 from middlewared.api.current import DiskEntry, DiskUpdateArgs, DiskUpdateResult
 from middlewared.service import filterable_api_method, private, CRUDService
@@ -19,6 +23,11 @@ class DiskModel(sa.Model):
     disk_transfermode = sa.Column(sa.String(120), default="Auto")
     disk_hddstandby = sa.Column(sa.String(120), default="Always On")
     disk_advpowermgmt = sa.Column(sa.String(120), default="Disabled")
+    disk_togglesmart = sa.Column(sa.Boolean(), default=True)
+    disk_smartoptions = sa.Column(sa.String(120))
+    disk_critical = sa.Column(sa.Integer(), nullable=True, default=None)
+    disk_difference = sa.Column(sa.Integer(), nullable=True, default=None)
+    disk_informational = sa.Column(sa.Integer(), nullable=True, default=None)
     disk_expiretime = sa.Column(sa.DateTime(), nullable=True)
     disk_enclosure_slot = sa.Column(sa.Integer(), nullable=True)
     disk_passwd = sa.Column(sa.EncryptedText(), default='')

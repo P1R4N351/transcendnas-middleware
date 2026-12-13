@@ -9,7 +9,12 @@ from .netdata import NetdataService
 from .nfs import NFSService
 from .nscd import NSCDService
 from .snmp import SNMPService
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from .ssh import SSHService
+from .smartd import SMARTDService
 from .sssd import SSSDService
 from .truecommand import TruecommandService
 from .ups import UPSService
@@ -53,6 +58,7 @@ all_services = [
     NSCDService,
     SNMPService,
     SSHService,
+    SMARTDService,
     SSSDService,
     UPSService,
     WSDService,

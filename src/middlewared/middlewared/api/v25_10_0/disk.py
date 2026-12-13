@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from datetime import datetime
 from typing import Literal
 
@@ -55,6 +59,13 @@ class DiskEntry(BaseModel):
     """Hard disk standby timer in minutes or `ALWAYS ON` to disable standby."""
     advpowermgmt: Literal["DISABLED", "1", "64", "127", "128", "192", "254"]
     """Advanced power management level or `DISABLED` to turn off power management."""
+    togglesmart: bool
+    """Whether SMART monitoring is enabled for this disk."""
+    smartoptions: str
+    """Additional smartd options for this disk."""
+    critical: int | None
+    difference: int | None
+    informational: int | None
     expiretime: datetime | None
     """Expiration timestamp for disk data or `null` if not applicable."""
     model: str | None
