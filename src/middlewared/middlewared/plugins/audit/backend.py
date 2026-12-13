@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import csv
 import errno
 import json
@@ -8,7 +12,7 @@ import time
 import yaml
 
 from pydantic import Field
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -78,8 +82,8 @@ class SQLConn:
                 f'sqlite:///{self.path}',
                 connect_args={'check_same_thread': False}
             )
-            self.connection = self.engine.connect()
-            self.connection.execute('PRAGMA journal_mode=WAL')
+            self.connection = self.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+            self.connection.execute(text('PRAGMA journal_mode=WAL'))
             self.dbfd = os.open(self.path, os.O_PATH)
 
     def batched_entries(self, cursor, select):
@@ -132,7 +136,7 @@ class SQLConn:
                 raise RuntimeError(f'{self.path}: audit database was renamed.')
 
             try:
-                cursor = self.connection.execute(query, [])
+                cursor = self.connection.execute(text(query) if isinstance(query, str) else query)
             except DBAPIError as e:
                 # We want to squash errors that are due to presence of missing
                 # table. See note for audit_table_exists() method.

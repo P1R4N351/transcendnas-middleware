@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from functools import cache
@@ -90,7 +94,7 @@ class DatastoreService(Service, FilterMixin, SchemaMixin):
         fk_attrs = {}
         aliases = {}
         if options['count'] and not self._filters_contains_foreign_key(filters):
-            qs = select([func.count(self._get_pk(table))])
+            qs = select(func.count(self._get_pk(table)))
         else:
             columns = list(table.c)
             from_ = table
@@ -107,15 +111,15 @@ class DatastoreService(Service, FilterMixin, SchemaMixin):
                     from_ = from_.outerjoin(alias, alias.c[foreign_key.column.name] == foreign_key.parent)
 
             if options['count']:
-                qs = select([func.count(self._get_pk(table))]).select_from(from_)
+                qs = select(func.count(self._get_pk(table))).select_from(from_)
             else:
-                qs = select(columns).select_from(from_)
+                qs = select(*columns).select_from(from_)
 
         if filters:
             qs = qs.where(and_(*self._filters_to_queryset(filters, table, prefix, aliases)))
 
         if options['count']:
-            return (await self.middleware.call("datastore.fetchall", qs))[0][0]
+            return next(iter((await self.middleware.call("datastore.fetchall", qs))[0].values()))
 
         order_by = options['order_by']
         if order_by:

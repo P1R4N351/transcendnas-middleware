@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from middlewared.service import CallError, Service
 from middlewared.sqlalchemy import Model
 
@@ -41,10 +45,11 @@ class DatastoreService(Service, SchemaMixin):
 
     async def dump_json(self):
         models = []
-        for table, in await self.middleware.call(
+        for table_row in await self.middleware.call(
                 "datastore.fetchall",
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
         ):
+            table = next(iter(table_row.values()))
             try:
                 entries = await self.middleware.call("datastore.sql", f"SELECT * FROM {table}")
             except CallError as e:
@@ -56,9 +61,9 @@ class DatastoreService(Service, SchemaMixin):
                 "verbose_name": table,
                 "fields": [
                     {
-                        "name": row[1],
-                        "verbose_name": row[1],
-                        "database_type": row[2],
+                        "name": list(row.values())[1],
+                        "verbose_name": list(row.values())[1],
+                        "database_type": list(row.values())[2],
                     }
                     for row in await self.middleware.call("datastore.fetchall", "PRAGMA table_info('%s');" % table)
                 ],
