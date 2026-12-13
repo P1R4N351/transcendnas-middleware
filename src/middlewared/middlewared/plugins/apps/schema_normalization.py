@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 from collections.abc import Callable
 
@@ -118,9 +122,13 @@ class AppSchemaService(Service):
             value['use_all_gpus'] = False
             value['kfd_device_exists'] = self.kfd_exists
 
-        for nvidia_gpu_pci_slot in list(value['nvidia_gpu_selection']):
+        for nvidia_gpu_pci_slot, gpu_config in list(value['nvidia_gpu_selection'].items()):
             if nvidia_gpu_pci_slot not in gpu_choices or gpu_choices[nvidia_gpu_pci_slot]['vendor'] != 'NVIDIA':
                 value['nvidia_gpu_selection'].pop(nvidia_gpu_pci_slot)
+            elif isinstance(gpu_config, dict) and (
+                gpu_uuid := gpu_choices[nvidia_gpu_pci_slot].get('vendor_specific_config', {}).get('uuid')
+            ):
+                gpu_config['uuid'] = gpu_uuid
 
         return value
 
