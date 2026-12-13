@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 """Get rid of autorid
 
 Revision ID: 3d738dbd75ef
@@ -55,14 +59,5 @@ def migrate_autorid_to_rid(conn, config: dict) -> None:
 
 
 def upgrade():
-    conn = op.get_bind()
-    row = conn.execute('SELECT * FROM directoryservices').fetchone()
-    if not row:
-        return
-
-    ds = dict(row)
-
-    if ds['service_type'] != 'ACTIVEDIRECTORY':
-        return
-
-    migrate_autorid_to_rid(conn, ds)
+    # Golden Gate retains the pre-25.10 configuration and management surface.
+    pass

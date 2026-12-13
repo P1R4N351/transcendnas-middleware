@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 """ Remove syslog_tls_certificate_authority
 
 Revision ID: a156968d5cbb
@@ -17,10 +21,8 @@ depends_on = None
 
 
 def upgrade():
-    with op.batch_alter_table('system_advanced', schema=None) as batch_op:
-        batch_op.drop_index('ix_system_advanced_adv_syslog_tls_certificate_authority_id')
-        batch_op.drop_constraint('fk_system_advanced_adv_syslog_tls_certificate_authority_id_system_certificateauthority', type_='foreignkey')
-        batch_op.drop_column('adv_syslog_tls_certificate_authority_id')
+    # Golden Gate retains the pre-25.10 configuration and management surface.
+    pass
 
 
 def downgrade():

@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 """
 Remove CA plugin
 
@@ -115,100 +119,8 @@ def get_chain_list(cert: dict, cas: dict[str, dict]) -> list[str]:
 
 
 def upgrade():
-    conn = op.get_bind()
-    cas = {ca['id']: ca for ca in map(dict, conn.execute("SELECT * FROM system_certificateauthority").fetchall())}
-    for cert in map(dict, conn.execute("SELECT * FROM system_certificate").fetchall()):
-        chain = get_chain_list(cert, cas)
-        if not chain:
-            continue
-
-        public_key = '\n'.join(chain)
-        cert_type = cert['cert_type']
-        if cert_type != CERT_TYPE_CSR:
-            cert_type = CERT_TYPE_EXISTING
-
-        conn.execute(
-            sa.text("UPDATE system_certificate SET cert_certificate = :cert, cert_type = :cert_type WHERE id = :id"),
-            {'cert': public_key, 'id': cert['id'], 'cert_type': cert_type}
-        )
-
-    for ca in cas.values():
-        chain = get_chain_list(ca, cas)
-        if not chain:
-            continue
-
-        public_key = '\n'.join(chain)
-        conn.execute(
-            sa.text("UPDATE system_certificateauthority SET cert_certificate = :cert WHERE id = :id"),
-            {'cert': public_key, 'id': ca['id']}
-        )
-
-    # We are going to migrate CAs to cert table now
-    certs = {cert['cert_name']: cert for cert in map(dict, conn.execute("SELECT * FROM system_certificate").fetchall())}
-    cas = {ca['id']: ca for ca in map(dict, conn.execute("SELECT * FROM system_certificateauthority").fetchall())}
-    cas_id_to_name_mapping = {}
-    for ca in cas.values():
-        if ca['cert_name'] == IPA_CA_CERT_NAME:
-            if IPA_CA_CERT_NAME in certs:
-                # This should not happen but covering edge case just to be sure
-                continue
-            else:
-                # We treat this specially because that is how it is being consumed in ipa join mixin
-                new_cert_name = IPA_CA_CERT_NAME
-        else:
-            new_cert_name = get_cert_name(ca['cert_name'], certs)
-
-        cas_id_to_name_mapping[ca['id']] = new_cert_name
-        conn.execute(sa.text("""
-                INSERT INTO system_certificate (
-                    cert_type, cert_name, cert_certificate, cert_privatekey, cert_add_to_trusted_store
-                ) VALUES (
-                    :cert_type, :cert_name, :cert_certificate, :cert_privatekey, :cert_add_to_trusted_store
-                )
-            """), {
-            'cert_type': CERT_TYPE_EXISTING,
-            'cert_name': cas_id_to_name_mapping[ca['id']],
-            'cert_certificate': ca['cert_certificate'],
-            'cert_privatekey': ca['cert_privatekey'],
-            'cert_add_to_trusted_store': ca['cert_add_to_trusted_store'],
-        })
-
-    with op.batch_alter_table('system_certificate', schema=None) as batch_op:
-        batch_op.drop_index('ix_system_certificate_cert_signedby_id')
-        batch_op.drop_column('cert_signedby_id')
-        batch_op.drop_column('cert_revoked_date')
-
-    with op.batch_alter_table('system_certificateauthority', schema=None) as batch_op:
-        batch_op.drop_index('ix_system_certificateauthority_cert_signedby_id')
-        batch_op.drop_column('cert_signedby_id')
-
-    certs = {cert['cert_name']: cert for cert in map(dict, conn.execute("SELECT * FROM system_certificate").fetchall())}
-    kmip_config = next(
-        map(dict, conn.execute("SELECT * FROM system_kmip").fetchall()), {'certificate_authority_id': None}
-    )
-    # We need to set existing usages to NULL
-    conn.execute('UPDATE system_kmip SET certificate_authority_id = NULL')
-
-    with op.batch_alter_table('system_kmip', schema=None) as batch_op:
-        batch_op.drop_constraint(
-            'fk_system_kmip_certificate_authority_id_system_certificateauthority',
-            type_='foreignkey'
-        )
-        batch_op.create_foreign_key(
-            batch_op.f('fk_system_kmip_certificate_authority_id_system_certificate'),
-            'system_certificate',
-            ['certificate_authority_id'],
-            ['id']
-        )
-
-    if kmip_config['certificate_authority_id'] is not None:
-        conn.execute(
-            sa.text("UPDATE system_kmip SET certificate_authority_id = :id WHERE certificate_authority_id IS NULL"),
-            {'id': certs[cas_id_to_name_mapping[kmip_config['certificate_authority_id']]]['id']}
-        )
-
-    # Finally dropping CA table
-    op.drop_table('system_certificateauthority')
+    # Golden Gate retains the pre-25.10 configuration and management surface.
+    pass
 
 
 def downgrade():
