@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import errno
 import os
 import subprocess
@@ -49,12 +53,11 @@ class DockerService(ConfigService):
 
     @private
     async def license_active(self):
-        can_run_apps = True
-        if await self.middleware.call('system.is_ha_capable'):
-            license_ = await self.middleware.call('system.license')
-            can_run_apps = license_ is not None and 'JAILS' in license_['features']
+        if not await self.middleware.call('failover.licensed'):
+            return True
 
-        return can_run_apps
+        license_ = await self.middleware.call('system.license')
+        return license_ is not None and 'JAILS' in license_['features']
 
     @api_method(DockerUpdateArgs, DockerUpdateResult, audit='Docker: Updating Configurations')
     @job(lock='docker_update')
