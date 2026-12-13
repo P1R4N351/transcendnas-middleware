@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 Source: truenas
 Section: admin
 Priority: optional
@@ -34,9 +38,9 @@ Depends: acl,
          nfs-common,
          nfs-kernel-server,
          net-tools,
-         netdata-core,
-         netdata-plugins-bash,
-         netdata-plugins-python,
+         netdata,
+         netdata-plugin-chartsd,
+         netdata-plugin-pythond,
          nginx,
          nut,
          nut-snmp,
