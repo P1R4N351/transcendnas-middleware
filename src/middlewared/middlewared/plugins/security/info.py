@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from subprocess import run
 
 from middlewared.api import api_method
@@ -19,9 +23,9 @@ class SystemSecurityInfoService(Service):
         roles=['SYSTEM_SECURITY_READ']
     )
     def fips_available(self):
-        """Returns a boolean identifying whether FIPS mode may be toggled on this system"""
-        # being able to toggle fips mode is hinged on whether this is an iX licensed piece of hardware
-        return bool(self.middleware.call_sync('system.license'))
+        """Return whether the installed OpenSSL FIPS provider can be loaded."""
+        cp = run(['openssl', 'list', '-providers', '-provider', 'fips'], capture_output=True)
+        return cp.returncode == 0 and b'OpenSSL FIPS Provider' in cp.stdout
 
     @api_method(
         SystemSecurityFipsEnabledArgs, SystemSecurityFipsEnabledResult,

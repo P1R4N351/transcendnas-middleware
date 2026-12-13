@@ -55,13 +55,13 @@ from middlewared.pytest.unit.middleware import Middleware
         None,
         'TRUENAS-M60-HA',
         None,
-        False
+        True
     ),
     (
         'VM',
         'TRUENAS-M60-HA',
         None,
-        False
+        True
     ),
 ])
 @pytest.mark.asyncio

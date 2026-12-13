@@ -15,7 +15,7 @@ VMService = load_compound_service('vm')
 @pytest.mark.parametrize('ha_capable,license_features,should_work', [
     (True, [], True),
     (True, ['VM'], True),
-    (True, None, False),
+    (True, None, True),
     (False, None, True),
 ])
 @pytest.mark.asyncio

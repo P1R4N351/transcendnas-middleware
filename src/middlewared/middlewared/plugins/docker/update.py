@@ -55,10 +55,7 @@ class DockerService(ConfigService):
 
     @private
     async def license_active(self):
-        if await self.middleware.call('system.is_ha_capable'):
-            # Keep the appliance license prerequisite without requiring
-            # a separate application entitlement.
-            return await self.middleware.call('system.license') is not None
+        """Application support is determined by Docker and pool checks."""
         return True
 
     @api_method(DockerUpdateArgs, DockerUpdateResult, audit='Docker: Updating Configurations')

@@ -38,11 +38,7 @@ class VMService(Service, LibvirtConnectionMixin):
 
     @private
     async def license_active(self):
-        """
-        Keep the base appliance license prerequisite on HA-capable hardware.
-        """
-        if await self.middleware.call('system.is_ha_capable'):
-            return await self.middleware.call('system.license') is not None
+        """VM support is determined by the hypervisor capability checks."""
         return True
 
     @api_method(VMVirtualizationDetailsArgs, VMVirtualizationDetailsResult, roles=['VM_READ'])

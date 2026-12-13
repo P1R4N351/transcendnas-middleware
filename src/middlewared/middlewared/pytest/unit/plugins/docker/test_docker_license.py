@@ -13,7 +13,7 @@ DockerService = load_compound_service('docker')
 
 @pytest.mark.parametrize('ha_capable,license_present,expected', [
     (False, False, True),
-    (True, False, False),
+    (True, False, True),
     (True, True, True),
 ])
 @pytest.mark.asyncio
