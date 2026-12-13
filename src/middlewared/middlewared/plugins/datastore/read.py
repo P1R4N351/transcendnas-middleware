@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from collections import defaultdict
 import re
 
@@ -88,7 +92,7 @@ class DatastoreService(Service, FilterMixin, SchemaMixin):
 
         aliases = {}
         if options['count']:
-            qs = select([func.count(self._get_pk(table))])
+            qs = select(func.count(self._get_pk(table)))
         else:
             columns = list(table.c)
             from_ = table
@@ -98,7 +102,7 @@ class DatastoreService(Service, FilterMixin, SchemaMixin):
                     columns.extend(list(alias.c))
                     from_ = from_.outerjoin(alias, alias.c[foreign_key.column.name] == foreign_key.parent)
 
-            qs = select(columns).select_from(from_)
+            qs = select(*columns).select_from(from_)
 
         prefix = options['prefix']
 
@@ -106,7 +110,8 @@ class DatastoreService(Service, FilterMixin, SchemaMixin):
             qs = qs.where(and_(*self._filters_to_queryset(filters, table, prefix, aliases)))
 
         if options['count']:
-            return (await self.middleware.call("datastore.fetchall", qs))[0][0]
+            rows = await self.middleware.call("datastore.fetchall", qs)
+            return next(iter(rows[0].values()))
 
         order_by = options['order_by']
         if order_by:

@@ -1,8 +1,12 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 import threading
 import time
 
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -56,8 +60,8 @@ class SQLConn:
                 f'sqlite:///{self.path}',
                 connect_args={'check_same_thread': False}
             )
-            self.connection = self.engine.connect()
-            self.connection.execute('PRAGMA journal_mode=WAL')
+            self.connection = self.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+            self.connection.execute(text('PRAGMA journal_mode=WAL'))
             self.dbfd = os.open(self.path, os.O_PATH)
 
     def fetchall(self, query, params=None):
@@ -76,7 +80,7 @@ class SQLConn:
                 raise RuntimeError(f'{self.path}: audit database was renamed.')
 
             try:
-                cursor = self.connection.execute(query, params or [])
+                cursor = self.connection.execute(text(query) if isinstance(query, str) else query, params or {})
             except DBAPIError as e:
                 # We want to squash errors that are due to presence of missing
                 # table. See note for audit_table_exists() method.
@@ -185,10 +189,10 @@ class AuditBackendService(Service, FilterMixin, SchemaMixin):
             )
 
         if options['count']:
-            qs = select([func.count('ROW_ID')]).select_from(from_)
+            qs = select(func.count('ROW_ID')).select_from(from_)
         else:
             columns = list(conn.table.c)
-            qs = select(columns).select_from(from_)
+            qs = select(*columns).select_from(from_)
 
         if filters:
             qs = qs.where(and_(*self._filters_to_queryset(filters, conn.table, None, {})))
