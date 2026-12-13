@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import pytest
 
 from middlewared.plugins.virt.license import VirtLicenseGlobalService
@@ -39,13 +43,13 @@ from middlewared.pytest.unit.middleware import Middleware
         'CONTAINER',
         'TRUENAS-M60-HA',
         {'features': ['VM']},
-        False
+        True
     ),
     (
         'VM',
         'TRUENAS-M60-HA',
         {'features': ['JAILS']},
-        False
+        True
     ),
     (
         None,

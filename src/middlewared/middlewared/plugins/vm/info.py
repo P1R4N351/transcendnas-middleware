@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 import re
 import subprocess
@@ -35,15 +39,11 @@ class VMService(Service, LibvirtConnectionMixin):
     @private
     async def license_active(self):
         """
-        If this is HA capable hardware and has NOT been licensed to run VMs
-        then this will return False. Otherwise this will return true.
+        Keep the base appliance license prerequisite on HA-capable hardware.
         """
-        can_run_vms = True
         if await self.middleware.call('system.is_ha_capable'):
-            license_ = await self.middleware.call('system.license')
-            can_run_vms = license_ is not None and 'VM' in license_['features']
-
-        return can_run_vms
+            return await self.middleware.call('system.license') is not None
+        return True
 
     @api_method(VMVirtualizationDetailsArgs, VMVirtualizationDetailsResult, roles=['VM_READ'])
     def virtualization_details(self):

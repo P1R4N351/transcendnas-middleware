@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import pytest
 
 from middlewared.service_exception import ValidationErrors
@@ -9,9 +13,10 @@ VMService = load_compound_service('vm')
 
 
 @pytest.mark.parametrize('ha_capable,license_features,should_work', [
-    (True, [], False),
+    (True, [], True),
     (True, ['VM'], True),
-    (False, [], True),
+    (True, None, False),
+    (False, None, True),
 ])
 @pytest.mark.asyncio
 async def test_vm_license_active_response(ha_capable, license_features, should_work):
@@ -19,7 +24,7 @@ async def test_vm_license_active_response(ha_capable, license_features, should_w
     vm_svc = VMService(m)
 
     m['system.is_ha_capable'] = lambda *args: ha_capable
-    m['system.license'] = lambda *args: {'features': license_features}
+    m['system.license'] = lambda *args: {'features': license_features} if license_features is not None else None
 
     assert await vm_svc.license_active() is should_work
 
