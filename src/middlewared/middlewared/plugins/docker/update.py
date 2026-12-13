@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import errno
 import os
 import subprocess
@@ -31,6 +35,8 @@ class DockerModel(sa.Model):
         {'base': '172.17.0.0/12', 'size': 24},
         {'base': 'fdd0::/48', 'size': 64},
     ])
+    secure_registry_mirrors = sa.Column(sa.JSON(list), default=[])
+    insecure_registry_mirrors = sa.Column(sa.JSON(list), default=[])
 
 
 class DockerService(ConfigService):
@@ -86,9 +92,31 @@ class DockerService(ConfigService):
                 await self.middleware.call('interface.ip_in_use', {'static': True}), config['address_pools']
             )
 
+        for registry_type in ('secure_registry_mirrors', 'insecure_registry_mirrors'):
+            seen = set()
+            for index, url in enumerate(config[registry_type]):
+                if url in seen:
+                    mirror_type = 'secure' if registry_type.startswith('secure_') else 'insecure'
+                    verrors.add(f'docker_update.{registry_type}.{index}', f'Duplicate {mirror_type} registry mirror.')
+                seen.add(url)
+
+        overlap = set(config['secure_registry_mirrors']) & set(config['insecure_registry_mirrors'])
+        if overlap:
+            for registry_type in ('secure_registry_mirrors', 'insecure_registry_mirrors'):
+                for index, url in enumerate(config[registry_type]):
+                    if url in overlap:
+                        verrors.add(
+                            f'docker_update.{registry_type}.{index}',
+                            f'Registry mirror {url} cannot be in both secure and insecure lists.'
+                        )
+        verrors.check()
+
         if old_config != config:
             address_pools_changed = any(config[k] != old_config[k] for k in ('address_pools', 'cidr_v6'))
             pool_changed = config['pool'] != old_config['pool']
+            registry_mirrors_changed = any(
+                config[k] != old_config[k] for k in ('secure_registry_mirrors', 'insecure_registry_mirrors')
+            )
             if pool_changed:
                 # We want to clear upgrade alerts for apps at this point
                 await self.middleware.call('app.clear_upgrade_alerts_for_all')
@@ -105,7 +133,7 @@ class DockerService(ConfigService):
 
             nvidia_changed = old_config['nvidia'] != config['nvidia']
 
-            if pool_changed or address_pools_changed or nvidia_changed:
+            if pool_changed or address_pools_changed or nvidia_changed or registry_mirrors_changed:
                 job.set_progress(20, 'Stopping Docker service')
                 try:
                     await self.middleware.call('service.stop', 'docker')
@@ -136,7 +164,7 @@ class DockerService(ConfigService):
             if pool_changed:
                 job.set_progress(60, 'Applying requested configuration')
                 await self.middleware.call('docker.setup.status_change')
-            elif config['pool'] and (address_pools_changed or nvidia_changed):
+            elif config['pool'] and (address_pools_changed or nvidia_changed or registry_mirrors_changed):
                 job.set_progress(60, 'Starting docker')
                 catalog_sync_job = await self.middleware.call('docker.fs_manage.mount')
                 if catalog_sync_job:
