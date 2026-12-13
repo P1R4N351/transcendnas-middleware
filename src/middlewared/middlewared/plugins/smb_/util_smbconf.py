@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 import enum
 
@@ -277,6 +281,7 @@ def generate_smb_conf_dict(
 ):
     guest_enabled = any(filter_list(smb_shares, [['guestok', '=', True]]))
     fsrvp_enabled = any(filter_list(smb_shares, [['fsrvp', '=', True]]))
+    veeam_repo_enabled = any(share['purpose'] == 'VEEAM_REPOSITORY_SHARE' for share in smb_shares)
     ad_idmap = None
     ipa_domain = None
 
@@ -581,8 +586,8 @@ def generate_smb_conf_dict(
     # The following parameters must come after processing includes in order to
     # prevent auxiliary parameters from overriding them
     smbconf.update({
-        'zfs_core:zfs_integrity_streams': is_enterprise,
-        'zfs_core:zfs_block_cloning': is_enterprise,
+        'zfs_core:zfs_integrity_streams': is_enterprise or veeam_repo_enabled,
+        'zfs_core:zfs_block_cloning': is_enterprise or veeam_repo_enabled,
         'registry shares': True,
         'include': 'registry',
         'SHARES': {}
