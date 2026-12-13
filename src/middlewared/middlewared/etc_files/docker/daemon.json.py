@@ -1,6 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import json
 import os
 import subprocess
+from urllib.parse import urlparse
 
 from middlewared.plugins.etc import FileShouldNotExist
 from middlewared.plugins.docker.state_utils import IX_APPS_MOUNT_PATH
@@ -27,6 +32,8 @@ def render(service, middleware):
         'storage-driver': 'overlay2',
         'fixed-cidr-v6': config['cidr_v6'],
         'default-address-pools': config['address_pools'],
+        'registry-mirrors': config['secure_registry_mirrors'] + config['insecure_registry_mirrors'],
+        'insecure-registries': [urlparse(url).netloc for url in config['insecure_registry_mirrors']],
         **(
             {
                 'proxies': {
