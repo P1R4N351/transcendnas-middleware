@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=GPL-3.0-or-later
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 # Description: smart netdata python.d module
 # Author: ilyam8, vorph1
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -341,7 +345,7 @@ class Service(SimpleService):
                     not disk.log_file.is_active(current_time, self.age),
                 ]
             ):
-                self.disks.remove(disk.raw_name)
+                self.disks.remove(disk)
                 self.remove_disk_from_charts(disk)
 
     def scan(self):
@@ -356,8 +360,15 @@ class Service(SimpleService):
                     continue
                 self.disks.append(disk)
 
-        for nvme_name, nvme_path in get_nvme_disks():
-            self.disks.append(NVMEDisk(nvme_name, nvme_path))
+        discovered_nvme = dict(get_nvme_disks())
+        for disk in self.disks[:]:
+            if isinstance(disk, NVMEDisk) and discovered_nvme.get(disk.raw_name) != disk.hwmon_path:
+                self.disks.remove(disk)
+                self.remove_disk_from_charts(disk)
+        existing_nvme = {disk.raw_name for disk in self.disks if isinstance(disk, NVMEDisk)}
+        for nvme_name, nvme_path in discovered_nvme.items():
+            if nvme_name not in existing_nvme:
+                self.disks.append(NVMEDisk(nvme_name, nvme_path))
         return len(self.disks)
 
     def create_disk_from_file(self, path, current_time):
@@ -420,5 +431,5 @@ class Service(SimpleService):
             return
 
         chart_name = self.get_chart_name(disk)
-        if not disk.name or chart_name not in self.charts:
+        if disk.name and chart_name in self.charts:
             self.charts[chart_name].del_dimension(disk.name)

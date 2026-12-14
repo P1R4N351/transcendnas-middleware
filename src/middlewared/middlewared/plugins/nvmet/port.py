@@ -2,6 +2,7 @@
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+import asyncio
 import ipaddress
 import itertools
 
@@ -19,12 +20,16 @@ from middlewared.api.current import (NVMetPortCreateArgs,
 from middlewared.plugins.rdma.constants import RDMAprotocols
 from middlewared.service import CRUDService, private
 from middlewared.service_exception import ValidationErrors
-from .constants import PORT_ADDR_FAMILY, PORT_TRTYPE, similar_ports
+from .constants import ANA_PORT_INDEX_OFFSET, PORT_ADDR_FAMILY, PORT_TRTYPE, similar_ports
 from .mixin import NVMetStandbyMixin
+
+PORT_INDEX_LOCK = asyncio.Lock()
 
 
 def _port_summary(data):
-    return f"{data['addr_trtype']}:{data['addr_traddr']}:{data['addr_trsvcid']}"
+    default_service = 4420 if data['addr_trtype'] in (PORT_TRTYPE.TCP.api, PORT_TRTYPE.RDMA.api) else None
+    service_id = data.get('addr_trsvcid', default_service)
+    return f"{data['addr_trtype']}:{data['addr_traddr']}:{service_id}"
 
 
 class NVMetPortModel(sa.Model):
@@ -70,11 +75,12 @@ class NVMetPortService(CRUDService, NVMetStandbyMixin):
         await self.__validate(verrors, data, 'nvmet_port_create')
         verrors.check()
 
-        data['index'] = await self.__get_next_index()
-        await self.compress(data)
-        data['id'] = await self.middleware.call(
-            'datastore.insert', self._config.datastore, data,
-            {'prefix': self._config.datastore_prefix})
+        async with PORT_INDEX_LOCK:
+            data['index'] = await self.__get_next_index()
+            await self.compress(data)
+            data['id'] = await self.middleware.call(
+                'datastore.insert', self._config.datastore, data,
+                {'prefix': self._config.datastore_prefix})
 
         await self.middleware.call('nvmet.global.reload')
         return await self.get_instance(data['id'])
@@ -401,14 +407,14 @@ class NVMetPortService(CRUDService, NVMetStandbyMixin):
                             choices[i['alias_vip']] = f'{i["alias_address"]}/{i["alias_address_b"]}'
 
                     for vlan in vlans:
-                        try:
-                            addr = vlan['aliases'][0]['address']
-                            addr_b = vlan['failover_aliases'][0]['address']
-                            addr_fo = vlan['failover_virtual_aliases'][0]['address']
+                        for alias, peer, virtual in zip(vlan.get('aliases') or [],
+                                                        vlan.get('failover_aliases') or [],
+                                                        vlan.get('failover_virtual_aliases') or []):
+                            addr = alias.get('address')
+                            addr_b = peer.get('address')
+                            addr_fo = virtual.get('address')
                             if addr and addr_b and addr_fo:
                                 choices[addr_fo] = f'{addr}/{addr_b}'
-                        except (KeyError, IndexError):
-                            pass
                 else:
                     filters = [('name', 'in', rdma_netdevs)]
                     if await self.middleware.call('failover.licensed'):
@@ -418,12 +424,9 @@ class NVMetPortService(CRUDService, NVMetStandbyMixin):
                                 choices[alias['address']] = alias['address']
 
                         for vlan in vlans:
-                            try:
-                                addr_fo = vlan['failover_virtual_aliases'][0]['address']
-                                if addr_fo:
+                            for alias in vlan.get('failover_virtual_aliases') or []:
+                                if addr_fo := alias.get('address'):
                                     choices[addr_fo] = addr_fo
-                            except (KeyError, IndexError):
-                                pass
                     else:
                         # Non-HA system should offer all addresses
                         for i in await self.middleware.call('interface.query', filters):
@@ -431,12 +434,9 @@ class NVMetPortService(CRUDService, NVMetStandbyMixin):
                                 choices[alias['address']] = alias['address']
 
                         for vlan in vlans:
-                            try:
-                                addr = vlan['aliases'][0]['address']
-                                if addr:
+                            for alias in vlan.get('aliases') or []:
+                                if addr := alias.get('address'):
                                     choices[addr] = addr
-                            except (KeyError, IndexError):
-                                pass
 
                 return choices
 
@@ -450,7 +450,8 @@ class NVMetPortService(CRUDService, NVMetStandbyMixin):
         existing = {port['index'] for port in await self.middleware.call(f'{self._config.namespace}.query',
                                                                          [],
                                                                          {'select': ['index']})}
-        for i in range(1, 32000):
+        # The upper range is reserved for ANA copies of these port indices.
+        for i in range(1, ANA_PORT_INDEX_OFFSET):
             if i not in existing:
                 return i
         raise ValueError("Unable to determine port index")

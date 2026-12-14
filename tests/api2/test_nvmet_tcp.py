@@ -1125,22 +1125,21 @@ class TestForceDelete(NVMeRunning):
                                                           _expected_msg([SUBSYS_NAME1,
                                                                          SUBSYS_NAME2])):
                                 call('nvmet.host.delete', host_id)
-                                with nvmet_subsys(SUBSYS_NAME3) as subsys3:
-                                    with nvmet_host_subsys(host_id, subsys3['id']):
-                                        with assert_validation_errors('nvmet_host_delete.id',
-                                                                      _expected_msg([SUBSYS_NAME1,
-                                                                                     SUBSYS_NAME2,
-                                                                                     SUBSYS_NAME3])):
-                                            call('nvmet.host.delete', host_id)
-                                            with nvmet_subsys(SUBSYS_NAME4) as subsys4:
-                                                with nvmet_host_subsys(host_id, subsys4['id']):
-                                                    with assert_validation_errors('nvmet_host_delete.id',
-                                                                                  _expected_msg([SUBSYS_NAME1,
-                                                                                                 SUBSYS_NAME2,
-                                                                                                 SUBSYS_NAME3,
-                                                                                                 SUBSYS_NAME4])):
-
-                                                        call('nvmet.host.delete', host_id)
+                            with nvmet_subsys(SUBSYS_NAME3) as subsys3:
+                                with nvmet_host_subsys(host_id, subsys3['id']):
+                                    with assert_validation_errors('nvmet_host_delete.id',
+                                                                  _expected_msg([SUBSYS_NAME1,
+                                                                                 SUBSYS_NAME2,
+                                                                                 SUBSYS_NAME3])):
+                                        call('nvmet.host.delete', host_id)
+                                    with nvmet_subsys(SUBSYS_NAME4) as subsys4:
+                                        with nvmet_host_subsys(host_id, subsys4['id']):
+                                            with assert_validation_errors('nvmet_host_delete.id',
+                                                                          _expected_msg([SUBSYS_NAME1,
+                                                                                         SUBSYS_NAME2,
+                                                                                         SUBSYS_NAME3,
+                                                                                         SUBSYS_NAME4])):
+                                                call('nvmet.host.delete', host_id)
                     assert len(call('nvmet.host.query')) == 1
                     # Linked then we cannot delete
                     with assert_validation_errors('nvmet_host_delete.id',

@@ -146,7 +146,7 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
                 subsys_id = filter[2]
                 break
         sessions = await self.middleware.call('nvmet.global.local_sessions', subsys_id)
-        if await self.ana_enabled():
+        if await self.ana_active():
             sessions.extend(await self.middleware.call('failover.call_remote',
                                                        'nvmet.global.local_sessions',
                                                        [subsys_id]))
@@ -289,6 +289,6 @@ async def pool_post_import(middleware, pool):
 async def setup(middleware):
     middleware.register_hook("pool.post_import", pool_post_import, sync=True)
     if await middleware.call('system.ready'):
-        await middleware.call('iscsi.auth.load_upgrade_alerts')
+        await middleware.call('nvmet.global.system_ready')
     else:
         middleware.event_subscribe('system.ready', __event_system_ready)

@@ -16,6 +16,14 @@ License: LGPL-2.1
 Comment: Imported from Netdata v1.46.3 to retain the CPU temperature collector.
  Source: https://github.com/netdata/netdata/blob/v1.46.3/src/collectors/python.d.plugin/python_modules/third_party/lm_sensors.py
 
+Files: usr/lib/netdata/python.d/smart_log.chart.py
+Copyright: ilyam8, vorph1
+License: GPL-3.0-or-later
+
+License: GPL-3.0-or-later
+ On Debian systems, the complete license text is in
+ /usr/share/common-licenses/GPL-3.
+
 License: LGPL-2.1
  On Debian systems, the complete license text is in
  /usr/share/common-licenses/LGPL-2.1.

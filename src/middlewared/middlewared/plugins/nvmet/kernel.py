@@ -11,7 +11,8 @@ from collections import defaultdict
 from contextlib import contextmanager
 
 from middlewared.plugins.zfs_.utils import zvol_name_to_path
-from .constants import (DHCHAP_DHGROUP,
+from .constants import (ANA_PORT_INDEX_OFFSET,
+                        DHCHAP_DHGROUP,
                         DHCHAP_HASH,
                         NAMESPACE_DEVICE_TYPE,
                         NVMET_KERNEL_CONFIG_DIR,
@@ -22,7 +23,6 @@ from .constants import (DHCHAP_DHGROUP,
 
 ANA_OPTIMIZED_STATE = 'optimized'
 ANA_INACCESSIBLE_STATE = 'inaccessible'
-ANA_PORT_INDEX_OFFSET = 5000
 
 
 def ana_address_pair(choices, address):
@@ -180,11 +180,9 @@ class NvmetPortConfig(NvmetConfig):
                 case 'addr_trsvcid':
                     result[k] = v
                 case 'inline_data_size':
-                    if v is not None:
-                        result['param_inline_data_size'] = str(v)
+                    result['param_inline_data_size'] = str(-1 if v is None else v)
                 case 'max_queue_size':
-                    if v is not None:
-                        result['param_max_queue_size'] = str(v)
+                    result['param_max_queue_size'] = str(-1 if v is None else v)
                 case 'pi_enable':
                     result['param_pi_enable'] = '0' if v in (None, False) else '1'
 
@@ -411,8 +409,8 @@ class NvmetSubsysConfig(NvmetConfig):
                 case 'pi_enable':
                     result['attr_pi_enable'] = '0' if v in (None, False) else '1'
                 case 'qid_max' | 'ieee_oui':
-                    if v:
-                        result[f'attr_{k}'] = v
+                    # The selected kernel defaults are 128 queues and OUI 0.
+                    result[f'attr_{k}'] = v if v is not None else (128 if k == 'qid_max' else 0)
         # Perhaps inject some values
         match render_ctx['failover.node']:
             case 'A':
@@ -749,7 +747,7 @@ def nvmet_kernel_module_loaded():
 def load_modules(modules):
     if modules:
         command = ['modprobe', '-a'] + modules
-        subprocess.run(command)
+        subprocess.run(command, check=True)
 
 
 def unload_module(mod):

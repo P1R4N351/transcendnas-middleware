@@ -171,6 +171,9 @@ class NVMetHostService(CRUDService):
     async def __validate(self, verrors, data, schema_name, old=None):
         id_ = old['id'] if old else None
         await self._ensure_unique(verrors, schema_name, 'hostnqn', data['hostnqn'], id_)
+        if data.get('dhchap_ctrl_key') and not data.get('dhchap_key'):
+            verrors.add(f'{schema_name}.dhchap_ctrl_key',
+                        'Cannot configure controller authentication without a host key.')
 
         # Check any keys supplied
         for keyname in ('dhchap_key', 'dhchap_ctrl_key'):

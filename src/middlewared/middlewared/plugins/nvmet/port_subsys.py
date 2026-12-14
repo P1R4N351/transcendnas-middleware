@@ -18,7 +18,8 @@ from .mixin import NVMetStandbyMixin
 
 class NVMetPortSubsysModel(sa.Model):
     __tablename__ = 'services_nvmet_port_subsys'
-    __table_args__ = (sa.UniqueConstraint('nvmet_port_subsys_port_id', 'nvmet_port_subsys_subsys_id'),)
+    __table_args__ = (sa.UniqueConstraint('nvmet_port_subsys_port_id', 'nvmet_port_subsys_subsys_id',
+                                          name='uq_nvmet_port_subsys_pair'),)
 
     id = sa.Column(sa.Integer(), primary_key=True)
     nvmet_port_subsys_port_id = sa.Column(sa.ForeignKey('services_nvmet_port.id', ondelete='CASCADE'), index=True)

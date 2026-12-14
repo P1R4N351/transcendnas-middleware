@@ -123,6 +123,8 @@ class NVMetNamespaceService(SharingService):
         new.update(data)
 
         verrors = ValidationErrors()
+        if 'nsid' in data and data['nsid'] is None:
+            verrors.add('nvmet_namespace_update.nsid', 'NSID cannot be null on update.')
         await self.__validate(verrors, new, 'nvmet_namespace_update', old=old)
         verrors.check()
 
