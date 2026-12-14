@@ -2,10 +2,10 @@
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
-"""Year-2038-safe login history using Debian's libwtmpdb.
+"""Year-2038-safe middleware login history using Debian's libwtmpdb.
 
-This module only records history. Active-session enumeration and login limits
-still require a separate migration away from the 32-bit utmp file format.
+Active sessions and PAM login limits use the bounded legacy utmp marker in
+utmp.py. This database retains the actual login and logout timestamps.
 """
 
 import ctypes

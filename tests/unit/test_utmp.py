@@ -176,6 +176,41 @@ def test__future_login_uses_64_bit_history_and_remains_queryable(monkeypatch):
     assert entry.ut_line not in utmp.FUTURE_SESSIONS
 
 
+def test__future_login_legacy_marker_round_trip_in_temporary_utmp(monkeypatch, tmp_path):
+    """Exercise glibc's real utmp read/write path without touching system accounting."""
+    temporary_utmp = tmp_path / 'utmp'
+    temporary_utmp.touch()
+    original_utmpname = utmp.__utmpname
+    monkeypatch.setattr(utmp, '__utmpname', lambda file: original_utmpname(str(temporary_utmp)))
+    monkeypatch.setattr(utmp, 'get_login_uid', lambda pid: AUID_UNSET)
+
+    class FutureLedger:
+        def login(self, user, when, tty, host, service):
+            return 42
+
+        def logout(self, row, when):
+            assert row == 42
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    entry = utmp.PyUtmpEntry(**(
+        DEFAULT_UTMP_ENTRY | {
+            'ut_line': f'ws/{uuid.uuid4().int % 900000 + 100000}',
+            'ut_tv': datetime(2040, 1, 1, tzinfo=UTC),
+        }
+    ))
+    try:
+        utmp.login(entry)
+        session = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+        assert session['ut_type_str'] == 'USER_PROCESS'
+        assert session['ut_tv'] == entry.ut_tv
+        utmp.logout(entry)
+        ended = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+        assert ended['ut_type_str'] == 'DEAD_PROCESS'
+    finally:
+        utmp.FUTURE_SESSIONS.pop(entry.ut_line, None)
+        original_utmpname(utmp.LoginFile.UTMP)
+
+
 def test__login_logout():
     py_entry = utmp.PyUtmpEntry(**DEFAULT_UTMP_ENTRY)
     utmp.login(py_entry)
