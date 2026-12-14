@@ -107,6 +107,17 @@ class UpdateService(Service):
         return (await self.middleware.call('datastore.config', 'system.update'))['upd_profile']
 
     @accepts(roles=['SYSTEM_UPDATE_READ'])
+    async def current_version_profile(self):
+        manifest = await self.middleware.call('update.get_manifest_file')
+        if manifest.get('profile') in PROFILES:
+            return manifest['profile']
+        # Older images have no profile tag; their release channel is the available local evidence.
+        version = manifest.get('version', '').upper()
+        if any(channel in version for channel in ('MASTER', 'NIGHTLY', 'INTERNAL')):
+            return 'DEVELOPER'
+        return 'GENERAL'
+
+    @accepts(roles=['SYSTEM_UPDATE_READ'])
     def profile_choices(self):
         return {key: {'name': value[0], 'description': value[1]} for key, value in PROFILES.items()}
 
