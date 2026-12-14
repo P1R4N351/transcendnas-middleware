@@ -22,10 +22,14 @@ def encoded(value):
 
 
 def signed(private_key, *, receipt_id='receipt_1234567890123456', payment_ref='payment_1234567890123456',
-           product='genasis-supporter', issuer='transcendspectrum.com', issued_at=NOW, key_id='test-key'):
+           product='genasis-supporter', issuer='transcendspectrum.com', issued_at=NOW, key_id='test-key',
+           expires_at=None):
     header = encoded({'alg': 'EdDSA', 'kid': key_id, 'typ': 'genasis-supporter+jws'})
-    payload = encoded({'iss': issuer, 'product': product, 'receipt_id': receipt_id,
-                       'payment_ref': payment_ref, 'iat': issued_at})
+    claims = {'iss': issuer, 'product': product, 'receipt_id': receipt_id,
+              'payment_ref': payment_ref, 'iat': issued_at}
+    if expires_at is not None:
+        claims['exp'] = expires_at
+    payload = encoded(claims)
     message = f'{header}.{payload}'
     signature = base64.urlsafe_b64encode(private_key.sign(message.encode())).rstrip(b'=').decode()
     return f'{message}.{signature}'
@@ -67,6 +71,9 @@ def test_distinct_purchases_stack_but_replays_do_not(signer):
     {'issuer': 'elsewhere.example'},
     {'key_id': 'unknown-key'},
     {'issued_at': NOW + 301},
+    {'issued_at': -1},
+    {'expires_at': NOW},
+    {'issued_at': NOW, 'expires_at': NOW - 1},
     {'receipt_id': 'short'},
 ])
 def test_wrong_claims_do_not_create_badges(signer, change):
@@ -91,6 +98,12 @@ def test_tamper_and_wrong_key_do_not_create_badges(signer):
 
 def test_malformed_receipt_does_not_create_badge(signer):
     _, keys = signer
-    for receipt in ['', 'not.a.receipt', 'x' * 8193, 'a.b.c.d']:
+    for receipt in ['', 'not.a.receipt', 'x' * 8193, 'a.b.c.d', '\ud800']:
         with pytest.raises(InvalidSupporterReceipt):
             verify_supporter_receipt(receipt, keys, NOW)
+
+
+def test_malformed_persisted_receipt_does_not_break_badge_readback(signer):
+    private_key, keys = signer
+    good = signed(private_key)
+    assert verified_badges(['\ud800', {'bad': 'value'}, good], keys, NOW) == [{'kind': 'supporter'}]

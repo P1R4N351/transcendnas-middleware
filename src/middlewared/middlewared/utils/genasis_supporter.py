@@ -45,7 +45,7 @@ def _decode(segment):
     try:
         raw = base64.b64decode(segment + '=' * (-len(segment) % 4), altchars=b'-_', validate=True)
         return json.loads(raw, object_pairs_hook=_unique_object)
-    except (UnicodeDecodeError, ValueError) as exc:
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise InvalidSupporterReceipt('invalid JSON segment') from exc
 
 
@@ -67,7 +67,7 @@ def verify_supporter_receipt(receipt, public_keys, now=None):
     ``public_keys`` maps issuer-controlled key IDs to 32-byte Ed25519 public
     keys. The signature covers the exact transmitted header and payload bytes.
     """
-    if not isinstance(receipt, str) or len(receipt.encode('utf-8')) > MAX_RECEIPT_BYTES:
+    if not isinstance(receipt, str) or not receipt.isascii() or len(receipt) > MAX_RECEIPT_BYTES:
         raise InvalidSupporterReceipt('invalid receipt size')
     parts = receipt.split('.')
     if len(parts) != 3:
@@ -95,10 +95,12 @@ def verify_supporter_receipt(receipt, public_keys, now=None):
         raise InvalidSupporterReceipt('invalid payment reference')
     issued_at = payload.get('iat')
     current_time = int(time.time()) if now is None else now
-    if type(issued_at) is not int or issued_at > current_time + MAX_CLOCK_SKEW:
+    if type(issued_at) is not int or issued_at < 0 or issued_at > current_time + MAX_CLOCK_SKEW:
         raise InvalidSupporterReceipt('invalid issuance time')
     expires_at = payload.get('exp')
-    if expires_at is not None and (type(expires_at) is not int or expires_at <= current_time):
+    if expires_at is not None and (
+        type(expires_at) is not int or expires_at <= issued_at or expires_at <= current_time
+    ):
         raise InvalidSupporterReceipt('expired receipt')
     return {'receipt_id': payload['receipt_id'], 'payment_ref': payload['payment_ref'], 'kind': 'supporter'}
 
