@@ -1,4 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from typing import Literal
+
+from pydantic import Secret
 
 from middlewared.api.base import BaseModel, LongString, NonEmptyString, single_argument_args, single_argument_result
 
@@ -48,8 +55,8 @@ class AppImageDockerhubRateLimitResult(BaseModel):
 
 
 class AppImageAuthConfig(BaseModel):
-    username: str
-    password: str
+    username: Secret[str]
+    password: Secret[str]
     registry_uri: str | None = None
 
 
