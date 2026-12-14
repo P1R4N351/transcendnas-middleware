@@ -11,7 +11,7 @@ from middlewared.schema import accepts, Dict, List, returns, Str
 from middlewared.service import Service
 from middlewared.service_exception import CallError
 from middlewared.utils.genasis_supporter import (
-    InvalidSupporterReceipt, merge_verified_receipts, verified_badges,
+    InvalidSupporterReceipt, merge_verified_receipts, merge_verified_revocations, verified_badges,
 )
 
 
@@ -19,6 +19,7 @@ from middlewared.utils.genasis_supporter import (
 # Private signing keys must never be installed on the appliance.
 ISSUER_PUBLIC_KEYS = {}
 RECEIPTS_KEY = 'genasis:supporter_receipts'
+REVOCATIONS_KEY = 'genasis:supporter_revocations'
 
 
 class SupporterService(Service):
@@ -30,6 +31,12 @@ class SupporterService(Service):
             raise CallError('Invalid supporter receipt collection in local settings')
         return stored
 
+    async def _stored_revocations(self):
+        stored = await self.middleware.call('keyvalue.get', REVOCATIONS_KEY, [])
+        if not isinstance(stored, list):
+            raise CallError('Invalid supporter revocation collection in local settings')
+        return stored
+
     @accepts(roles=['READONLY_ADMIN'])
     @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
         Str('kind', required=True, enum=['supporter']),
@@ -38,10 +45,11 @@ class SupporterService(Service):
         """Read badges from locally verified receipts without a network request."""
         try:
             receipts = await self._stored_receipts()
+            revocations = await self._stored_revocations()
         except Exception:
-            self.logger.warning('Unable to read local supporter receipts')
+            self.logger.warning('Unable to read local supporter records')
             return {'badges': []}
-        return {'badges': verified_badges(receipts, ISSUER_PUBLIC_KEYS)}
+        return {'badges': verified_badges(receipts, ISSUER_PUBLIC_KEYS, revocations=revocations)}
 
     @accepts(List('receipts', items=[Str('receipt', empty=False)], empty=False, private=True),
              roles=['FULL_ADMIN'])
@@ -54,9 +62,33 @@ class SupporterService(Service):
             raise CallError('Supporter receipt issuer has not been configured')
         async with self._import_lock:
             stored = await self._stored_receipts()
+            revocations = await self._stored_revocations()
             try:
-                result = merge_verified_receipts(stored, receipts, ISSUER_PUBLIC_KEYS)
+                result = merge_verified_receipts(stored, receipts, ISSUER_PUBLIC_KEYS, revocations=revocations)
             except InvalidSupporterReceipt as exc:
                 raise CallError(f'Invalid supporter receipt: {exc}') from exc
             await self.middleware.call('keyvalue.set', RECEIPTS_KEY, result)
-            return {'badges': verified_badges(result, ISSUER_PUBLIC_KEYS)}
+            return {'badges': verified_badges(result, ISSUER_PUBLIC_KEYS, revocations=revocations)}
+
+    @accepts(List('revocations', items=[Str('revocation', empty=False)], empty=False, private=True),
+             roles=['FULL_ADMIN'])
+    @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
+        Str('kind', required=True, enum=['supporter']),
+    )], required=True)))
+    async def import_revocations(self, revocations):
+        """Import issuer-signed local tombstones; later receipt imports cannot restore badges."""
+        if not ISSUER_PUBLIC_KEYS:
+            raise CallError('Supporter receipt issuer has not been configured')
+        async with self._import_lock:
+            stored = await self._stored_revocations()
+            try:
+                result = merge_verified_revocations(stored, revocations, ISSUER_PUBLIC_KEYS)
+            except InvalidSupporterReceipt as exc:
+                raise CallError(f'Invalid supporter revocation: {exc}') from exc
+            try:
+                receipts = await self._stored_receipts()
+            except Exception:
+                self.logger.warning('Unable to read local supporter receipts after revocation')
+                receipts = []
+            await self.middleware.call('keyvalue.set', REVOCATIONS_KEY, result)
+            return {'badges': verified_badges(receipts, ISSUER_PUBLIC_KEYS, revocations=result)}
