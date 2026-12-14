@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import enum
 from middlewared.utils.privilege import credential_has_full_admin
 
@@ -6,6 +10,7 @@ class ServiceWriteRole(enum.Enum):
     CIFS = 'SHARING_SMB_WRITE'
     NFS = 'SHARING_NFS_WRITE'
     ISCSITARGET = 'SHARING_ISCSI_WRITE'
+    NVMET = 'SHARING_NVME_TARGET_WRITE'
     FTP = 'SHARING_FTP_WRITE'
 
 

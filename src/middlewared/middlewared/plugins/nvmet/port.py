@@ -18,8 +18,9 @@ from middlewared.api.current import (NVMetPortCreateArgs,
                                      NVMetPortUpdateResult)
 from middlewared.plugins.rdma.constants import RDMAprotocols
 from middlewared.service import CRUDService, private
-from middlewared.service_exception import MatchNotFound, ValidationErrors
+from middlewared.service_exception import ValidationErrors
 from .constants import PORT_ADDR_FAMILY, PORT_TRTYPE, similar_ports
+from .mixin import NVMetStandbyMixin
 
 
 def _port_summary(data):
@@ -42,7 +43,7 @@ class NVMetPortModel(sa.Model):
     nvmet_port_enabled = sa.Column(sa.Boolean())
 
 
-class NVMetPortService(CRUDService):
+class NVMetPortService(CRUDService, NVMetStandbyMixin):
 
     class Config:
         namespace = 'nvmet.port'
@@ -124,9 +125,7 @@ class NVMetPortService(CRUDService):
         port_subsys_ids = {x['id']: x['subsys']['name'] for x in
                            await self.middleware.call('nvmet.port_subsys.query', [['port.id', '=', id_]])}
         if port_subsys_ids:
-            if force:
-                await self.middleware.call('nvmet.port_subsys.delete_ids', list(port_subsys_ids))
-            else:
+            if not force:
                 count = len(port_subsys_ids)
                 if count == 1:
                     name = list(port_subsys_ids.values())[0]
@@ -139,7 +138,10 @@ class NVMetPortService(CRUDService):
                                 f'Port #{port["index"]} used by {count} subsystems: {",".join(names)}{postfix}')
         verrors.check()
 
-        rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
+        async with self._handle_standby_service_state(await self.middleware.call('nvmet.global.running')):
+            if force and port_subsys_ids:
+                await self.middleware.call('nvmet.port_subsys.delete_ids', list(port_subsys_ids))
+            rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
         await self.middleware.call('nvmet.global.reload')
         return rv
@@ -239,7 +241,7 @@ class NVMetPortService(CRUDService):
                             delta = {ps['port']['id'] for ps in
                                      await self.middleware.call('nvmet.port_subsys.query',
                                                                 [['subsys.id', '=', subsys_id]])}
-                            non_ana_port_ids = non_ana_port_ids | delta
+                            non_ana_port_ids = non_ana_port_ids | (delta & all_port_ids)
                 else:
                     for subsys_id, subsys in subsystems.items():
                         if subsys['ana']:
@@ -248,7 +250,7 @@ class NVMetPortService(CRUDService):
                             delta = {ps['port']['id'] for ps in
                                      await self.middleware.call('nvmet.port_subsys.query',
                                                                 [['subsys.id', '=', subsys_id]])}
-                            ana_port_ids = ana_port_ids | delta
+                            ana_port_ids = ana_port_ids | (delta & all_port_ids)
 
         # Calculate referrals
         non_ana_referrals = []
@@ -276,16 +278,33 @@ class NVMetPortService(CRUDService):
         }
 
     async def __validate(self, verrors, data, schema_name, old=None):
-        filters = [
-            ['addr_trtype', '=', data['addr_trtype']],
-            ['addr_traddr', '=', data['addr_traddr']],
-        ]
+        if data['addr_trtype'] in (PORT_TRTYPE.TCP.api, PORT_TRTYPE.RDMA.api):
+            try:
+                data['addr_traddr'] = str(ipaddress.ip_address(data['addr_traddr']))
+            except ValueError:
+                verrors.add(f'{schema_name}.addr_traddr', 'A valid IP address is required for TCP or RDMA.')
+                return
+            if data.get('addr_trsvcid') is None and old and old['addr_trtype'] == PORT_TRTYPE.FC.api:
+                data['addr_trsvcid'] = 4420
+            service_id = data.get('addr_trsvcid')
+            if isinstance(service_id, bool) or not isinstance(service_id, int) or not 1024 <= service_id <= 65535:
+                verrors.add(f'{schema_name}.addr_trsvcid', 'A service port from 1024 to 65535 is required.')
+                return
+        else:
+            data['addr_trsvcid'] = None
+
+        filters = [['addr_trtype', '=', data['addr_trtype']]]
         if data['addr_trtype'] != PORT_TRTYPE.FC.api:
             filters.append(['addr_trsvcid', '=', data['addr_trsvcid']])
-        try:
-            existing = await self.middleware.call('nvmet.port.query', filters, {'get': True})
-        except MatchNotFound:
-            existing = None
+        existing = None
+        for port in await self.middleware.call('nvmet.port.query', filters):
+            if data['addr_trtype'] == PORT_TRTYPE.FC.api:
+                same_address = port['addr_traddr'] == data['addr_traddr']
+            else:
+                same_address = ipaddress.ip_address(port['addr_traddr']) == ipaddress.ip_address(data['addr_traddr'])
+            if same_address and (old is None or port['id'] != old['id']):
+                existing = port
+                break
 
         if old is None:
             # Create
@@ -296,7 +315,7 @@ class NVMetPortService(CRUDService):
         else:
             # Update.
             # Ensure that we're not duplicating an existing entry
-            if existing and data['id'] != existing['id']:
+            if existing:
                 verrors.add(f'{schema_name}.addr_traddr',
                             'There already is a port using the same transport and address')
 

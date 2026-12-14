@@ -2,6 +2,7 @@
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+import ipaddress
 import os
 import pathlib
 import subprocess
@@ -22,6 +23,18 @@ from .constants import (DHCHAP_DHGROUP,
 ANA_OPTIMIZED_STATE = 'optimized'
 ANA_INACCESSIBLE_STATE = 'inaccessible'
 ANA_PORT_INDEX_OFFSET = 5000
+
+
+def ana_address_pair(choices, address):
+    if address in choices:
+        return choices[address].split('/')
+
+    # Legacy port addresses can use a different spelling of the same IPv6 VIP.
+    target = ipaddress.ip_address(address)
+    for choice, pair in choices.items():
+        if ipaddress.ip_address(choice) == target:
+            return pair.split('/')
+    raise KeyError(address)
 
 
 class NvmetConfig:
@@ -158,7 +171,7 @@ class NvmetPortConfig(NvmetConfig):
                     if attrs.get('index', 0) > ANA_PORT_INDEX_OFFSET:
                         prefix = attrs['addr_trtype'].lower()
                         choices = render_ctx[f'{prefix}.nvmet.port.transport_address_choices']
-                        pair = choices[v].split('/')
+                        pair = ana_address_pair(choices, v)
                         match render_ctx['failover.node']:
                             case 'A':
                                 result[k] = pair[0]
@@ -359,7 +372,7 @@ class NvmetPortAnaReferralConfig(NvmetPortReferralConfig):
             curval = attrs['addr_traddr']
             prefix = attrs['addr_trtype'].lower()
             choices = render_ctx[f'{prefix}.nvmet.port.transport_address_choices']
-            pair = choices[curval].split('/')
+            pair = ana_address_pair(choices, curval)
             match render_ctx['failover.node']:
                 case 'A':
                     if remote:

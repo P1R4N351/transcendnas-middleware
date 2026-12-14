@@ -27,8 +27,7 @@ TcpPort = Annotated[int, Field(ge=1, le=65535)]
 
 
 def _validate_ipaddr(address: str) -> str:
-    pydantic.IPvAnyAddress(address)
-    return address
+    return str(pydantic.IPvAnyAddress(address))
 
 
 IPvAnyAddress = Literal[''] | Annotated[str, AfterValidator(_validate_ipaddr)]

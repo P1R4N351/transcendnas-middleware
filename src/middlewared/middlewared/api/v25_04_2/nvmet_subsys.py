@@ -2,11 +2,11 @@
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import Field
 
-from middlewared.api.base import NQN, BaseModel, Excluded, ForUpdateMetaclass, NonEmptyString, excluded_field
+from middlewared.api.base import BaseModel, Excluded, ForUpdateMetaclass, NonEmptyString, SubsystemNQN, excluded_field
 
 __all__ = [
     "NVMetSubsysEntry",
@@ -44,7 +44,7 @@ class NVMetSubsysEntry(BaseModel):
     """Enable Protection Information (PI) for data integrity checking."""
     qid_max: int | None = None
     """Maximum number of queue IDs allowed for this subsystem."""
-    ieee_oui: str | None = None
+    ieee_oui: Annotated[int, Field(ge=0, le=0xFFFFFF)] | None = None
     """IEEE Organizationally Unique Identifier for the subsystem."""
     ana: bool | None = None
     """
@@ -79,7 +79,7 @@ class NVMetSubsysCreate(NVMetSubsysEntry):
     hosts: Excluded = excluded_field()
     namespaces: Excluded = excluded_field()
     ports: Excluded = excluded_field()
-    subnqn: NQN | None = None
+    subnqn: SubsystemNQN | None = None
     """
     NVMe Qualified Name (NQN) for the subsystem.
 

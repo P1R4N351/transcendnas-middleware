@@ -9,7 +9,7 @@ from uuid import UUID
 from annotated_types import MaxLen, MinLen
 from pydantic import AfterValidator
 
-__all__ = ["NQN"]
+__all__ = ["NQN", "SubsystemNQN", "validate_subsystem_nqn"]
 
 MIN_NQN_LEN = 11
 MAX_NQN_LEN = 223
@@ -20,11 +20,13 @@ NVMET_DISCOVERY_NQN = "nqn.2014-08.org.nvmexpress.discovery"
 UUID_STRING_LEN = 36
 NVMET_NQN_UUID_LEN = NVMET_NQN_UUID_PREFIX_LEN + UUID_STRING_LEN
 
-NQN_DATE_PATTERN = re.compile(r"^nqn.\d{4}-\d{2}\..*")
+NQN_DATE_PATTERN = re.compile(r"^nqn\.\d{4}-\d{2}\..*")
 DOMAIN_PATTERN = re.compile(r'^((?!-)[A-Za-z0-9-]{1,63}(?<!-)\.)+[A-Za-z]{2,}$')
 
 
 def _validate_nqn(nqn: str):
+    if any(char in '/\\' or ord(char) < 32 or ord(char) == 127 for char in nqn):
+        raise ValueError('NQN must not contain path separators or control characters')
     if nqn == NVMET_DISCOVERY_NQN:
         return nqn
     elif nqn.startswith(NVMET_NQN_UUID_PREFIX):
@@ -47,3 +49,13 @@ def _validate_nqn(nqn: str):
 
 
 NQN = Annotated[str, MinLen(MIN_NQN_LEN), MaxLen(MAX_NQN_LEN), AfterValidator(_validate_nqn)]
+
+
+def validate_subsystem_nqn(nqn: str):
+    _validate_nqn(nqn)
+    if nqn == NVMET_DISCOVERY_NQN:
+        raise ValueError('The discovery NQN cannot be used for a data subsystem')
+    return nqn
+
+
+SubsystemNQN = Annotated[NQN, AfterValidator(validate_subsystem_nqn)]

@@ -12,6 +12,7 @@ from middlewared.api.current import (NVMetGlobalEntry,
                                      NVMetGlobalSessionsItem)
 from middlewared.plugins.rdma.constants import RDMAprotocols
 from middlewared.service import SystemServiceService, ValidationErrors, filterable_api_method, private
+from middlewared.service.config_service import get_or_insert_lock
 from middlewared.utils import filter_list
 from .constants import NVMET_SERVICE_NAME
 from .kernel import clear_config, load_modules, nvmet_kernel_module_loaded, unload_module
@@ -43,6 +44,23 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetGlobalEntry
 
+    @private
+    async def _get_or_insert(self, datastore, options):
+        rows = await self.middleware.call('datastore.query', datastore, [], options)
+        if rows:
+            return rows[0]
+
+        async with get_or_insert_lock:
+            rows = await self.middleware.call('datastore.query', datastore, [], options)
+            if not rows:
+                # datastore.insert copies defaults rather than invoking callables.
+                await self.middleware.call('datastore.insert', datastore, {
+                    'nvmet_global_basenqn': uuid_nqn(),
+                })
+                return await self.middleware.call('datastore.config', datastore, options)
+
+        return rows[0]
+
     @api_method(
         NVMetGlobalUpdateArgs,
         NVMetGlobalUpdateResult,
@@ -61,7 +79,8 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
         await self.__validate(verrors, new, 'nvmet_global_update', old=old)
         verrors.check()
 
-        async with self._handle_standby_service_state(old['ana'] != new['ana'] and await self.running()):
+        reconcile_peer = await self.running() and await self.middleware.call('failover.licensed')
+        async with self._handle_standby_service_state(reconcile_peer, reconcile=True):
             await self._update_service(old, new)
 
         return await self.config()
@@ -169,8 +188,7 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
         port_index_to_id = {port['index']: port['id'] for port in self.middleware.call_sync('nvmet.port.query')}
 
         if subsys_id is None:
-            basenqn = global_info['basenqn']
-            subsys_name_to_subsys_id = {f'{basenqn}:{subsys["name"]}': subsys['id'] for subsys in subsystems}
+            subsys_name_to_subsys_id = {subsys['subnqn']: subsys['id'] for subsys in subsystems}
             for subsys in nvmet_debug_path.iterdir():
                 if subsys_id := subsys_name_to_subsys_id.get(subsys.name):
                     for ctrl in subsys.iterdir():
@@ -180,8 +198,7 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
         else:
             for subsys in subsystems:
                 if subsys['id'] == subsys_id:
-                    subnqn = f'{global_info["basenqn"]}:{subsys["name"]}'
-                    path = nvmet_debug_path / subnqn
+                    path = nvmet_debug_path / subsys['subnqn']
                     if path.is_dir():
                         for ctrl in path.iterdir():
                             if session := self.__parse_session_dir(ctrl, port_index_to_id):
@@ -266,7 +283,7 @@ async def pool_post_import(middleware, pool):
             ('OR', [
                 ('device_path', '^', f'zvol/{name}/'),
                 ('device_path', '^', f'{path}/'),])]):
-            await (await middleware.call('service.control', 'RELOAD', NVMET_SERVICE_NAME)).wait(raise_error=True)
+            await middleware.call('nvmet.global.reload')
 
 
 async def setup(middleware):

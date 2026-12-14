@@ -5,6 +5,7 @@
 from functools import cache
 
 import middlewared.sqlalchemy as sa
+from middlewared.api.base.types.nvmet import validate_subsystem_nqn
 from middlewared.api import api_method
 from middlewared.api.current import (NVMetSubsysCreateArgs,
                                      NVMetSubsysCreateResult,
@@ -127,9 +128,7 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         namespace_ids = {x['id']: x['nsid'] for x in
                          await self.middleware.call('nvmet.namespace.query', [['subsys.id', '=', id_]])}
         if namespace_ids:
-            if force:
-                await self.middleware.call('nvmet.namespace.delete_ids', list(namespace_ids))
-            else:
+            if not force:
                 count = len(namespace_ids)
                 if count == 1:
                     name = list(namespace_ids.values())[0]
@@ -147,9 +146,7 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
                                                                        [['subsys.id', '=', id_]],
                                                                        {'select': ['id']})]
         if port_subsys_ids:
-            if force:
-                await self.middleware.call('nvmet.port_subsys.delete_ids', list(port_subsys_ids))
-            else:
+            if not force:
                 count = len(port_subsys_ids)
                 verrors.add('nvmet_subsys_delete.id',
                             f'Subsystem {subsys["name"]} visible on {count} {"ports" if count > 1 else "port"}')
@@ -160,10 +157,14 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         host_subsys_ids = [x['id'] for x in await self.middleware.call('nvmet.host_subsys.query',
                                                                        [['subsys.id', '=', id_]],
                                                                        {'select': ['id']})]
-        if host_subsys_ids:
-            await self.middleware.call('nvmet.host_subsys.delete_ids', host_subsys_ids)
 
         async with self._handle_standby_service_state(await self.middleware.call('nvmet.global.running')):
+            if force and namespace_ids:
+                await self.middleware.call('nvmet.namespace.delete_ids', list(namespace_ids))
+            if force and port_subsys_ids:
+                await self.middleware.call('nvmet.port_subsys.delete_ids', port_subsys_ids)
+            if host_subsys_ids:
+                await self.middleware.call('nvmet.host_subsys.delete_ids', host_subsys_ids)
             rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
         await self.middleware.call('nvmet.global.reload')
@@ -218,6 +219,10 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         await self._ensure_unique(verrors, schema_name, 'name', data['name'], id_)
         data['serial'] = await self.subsys_serial(data.get('serial'))
         data['subnqn'] = await self.subsys_subnqn(data.get('subnqn'), data.get('name', ''))
+        try:
+            validate_subsystem_nqn(data['subnqn'])
+        except ValueError as e:
+            verrors.add(f'{schema_name}.subnqn', str(e))
         if data['ana'] is not None:
             if not await self.middleware.call('failover.licensed'):
                 verrors.add(

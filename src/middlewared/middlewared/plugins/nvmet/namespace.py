@@ -18,7 +18,6 @@ from middlewared.api.current import (NVMetNamespaceCreateArgs,
                                      NVMetNamespaceUpdateArgs,
                                      NVMetNamespaceUpdateResult)
 from middlewared.plugins.zfs_.utils import zvol_name_to_path, zvol_path_to_name
-from middlewared.plugins.zfs_.validation_utils import validate_dataset_name
 from middlewared.service import SharingService, ValidationErrors, private
 from middlewared.service_exception import CallError, MatchNotFound
 from .constants import NAMESPACE_DEVICE_TYPE
@@ -176,7 +175,7 @@ class NVMetNamespaceService(SharingService):
             data['device_type'] = NAMESPACE_DEVICE_TYPE.by_api(data['device_type']).db
         if 'subsys' in data:
             # Foreign key subsys_id was expanded on query.  Compress again here.
-            data['subsys_id'] = data['subsys']['id']
+            data.setdefault('subsys_id', data['subsys']['id'])
             del data['subsys']
         data.pop(self.locked_field, None)
         return data
@@ -191,36 +190,38 @@ class NVMetNamespaceService(SharingService):
     def save_file(self, data, schema_name, verrors, old=None):
         if data['device_type'] == 'FILE':
             path = data['device_path']
-            dirs = '/'.join(path.split('/')[:-1])
+            if not pathlib.Path(path).parent.is_dir():
+                verrors.add(f'{schema_name}.device_path', 'The parent filesystem directory does not exist.')
+                return
 
-            # create extent directories
-            try:
-                pathlib.Path(dirs).mkdir(parents=True, exist_ok=True)
-            except Exception as e:
-                raise CallError(
-                    f'Failed to create {dirs} with error: {e}'
-                )
-
-            # create the file, or perhaps extend it
+            requested_size = data.get('filesize')
             if not os.path.exists(path):
-                if _filesize := data.get('filesize'):
-                    subprocess.run(['truncate', '-s', str(_filesize), path])
-                else:
+                if requested_size is None:
                     verrors.add(f'{schema_name}.filesize',
                                 'Must supply filesize if device_path FILE does not exist.')
+                    return
+                try:
+                    subprocess.run(['truncate', '-s', str(requested_size), path], check=True)
+                except subprocess.CalledProcessError as e:
+                    raise CallError(f'Failed to create namespace file: {e}') from e
             else:
-                if old:
-                    if _new_size := data.get('filesize'):
-                        old_size = int(old['filesize'])
-                        new_size = int(_new_size)
-                        # Only allow expansion
-                        if new_size > old_size:
-                            subprocess.run(['truncate', '-s', str(data['filesize']), path])
-                            # resync so connected initiators can see the new size
-                            self.middleware.call_sync('nvmet.namespace.resize_namespace', data['id'])
-                        elif old_size > new_size:
-                            verrors.add(f'{schema_name}.filesize',
-                                        'Shrinking an namespace file is not allowed. This can lead to data loss.')
+                actual_size = os.path.getsize(path)
+                if actual_size <= 0:
+                    verrors.add(f'{schema_name}.filesize', 'The backing file must have a positive size.')
+                    return
+                if requested_size is None:
+                    data['filesize'] = actual_size
+                elif requested_size < actual_size:
+                    verrors.add(f'{schema_name}.filesize',
+                                'Shrinking a namespace file is not allowed. This can lead to data loss.')
+                elif requested_size > actual_size:
+                    try:
+                        subprocess.run(['truncate', '-s', str(requested_size), path], check=True)
+                    except subprocess.CalledProcessError as e:
+                        raise CallError(f'Failed to expand namespace file: {e}') from e
+                    if old:
+                        # Resync only after a successful backing-file expansion.
+                        self.middleware.call_sync('nvmet.namespace.resize_namespace', data['id'])
 
     @private
     def _is_dataset_path(self, pathstr: str) -> bool:
@@ -314,6 +315,9 @@ class NVMetNamespaceService(SharingService):
             # If the service is running then can only change items if disabled.
             # Except enabled flag.
             if old['enabled'] and await self.middleware.call('nvmet.global.running'):
+                if subsys_id != old['subsys']['id']:
+                    verrors.add(f'{schema_name}.subsys_id',
+                                'Cannot change the subsystem of an active namespace. Disable it first.')
                 # Ensure we're only changing enabled
                 for key, oldvalue in old.items():
                     if key in ('enabled', 'filesize'):
@@ -381,25 +385,12 @@ class NVMetNamespaceService(SharingService):
                 await self.middleware.run_in_thread(kernel_resize_namespace, data)
 
     @private
-    async def sharing_task_determine_locked(self, data):
+    async def sharing_task_determine_locked(self, data, locked_datasets):
         """Determine if this namespace is in a locked path"""
         path = await self.get_path_field(data)
-        if data['device_type'] == 'FILE':
-            for component in pathlib.Path(path.removeprefix('/mnt/')).parents:
-                c = component.as_posix()
-                # walk up the path starting from right to left
-                # if the component of the path isn't a valid
-                # zfs filesystem name, then we make the
-                # assumption that it _CANT_ be a filesystem
-                # and so we move up to the next path.
-                if validate_dataset_name(c):
-                    return await self.middleware.call(
-                        'pool.dataset.path_in_locked_datasets',
-                        c
-                    )
         return await self.middleware.call(
             'pool.dataset.path_in_locked_datasets',
-            path
+            path, locked_datasets
         )
 
     @private

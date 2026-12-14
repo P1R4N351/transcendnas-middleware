@@ -536,6 +536,9 @@ class EtcService(Service):
                     continue
                 except Exception:
                     self.logger.error(f'Failed to render {entry["type"]}:{entry["path"]}', exc_info=True)
+                    if name == 'nvmet':
+                        # Reload and HA demotion must see a failed target render.
+                        raise
                     continue
 
                 if rendered is None:

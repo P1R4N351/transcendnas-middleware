@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 import errno
 import os
@@ -115,7 +119,8 @@ class ServiceService(CRUDService):
             'service-update',
             Bool('enable', default=False),
         ),
-        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE', 'SHARING_FTP_WRITE'],
+        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE',
+               'SHARING_NVME_TARGET_WRITE', 'SHARING_FTP_WRITE'],
         audit='Update service configuration',
         audit_callback=True,
     )
@@ -155,7 +160,8 @@ class ServiceService(CRUDService):
             Bool('silent', default=True),
             register=True,
         ),
-        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE', 'SHARING_FTP_WRITE'],
+        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE',
+               'SHARING_NVME_TARGET_WRITE', 'SHARING_FTP_WRITE'],
         audit='Service: start',
         audit_extended=lambda service: service,
     )
@@ -243,7 +249,8 @@ class ServiceService(CRUDService):
     @accepts(
         Str('service'),
         Ref('service-control'),
-        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE', 'SHARING_FTP_WRITE'],
+        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE',
+               'SHARING_NVME_TARGET_WRITE', 'SHARING_FTP_WRITE'],
         audit='Service: stop',
         audit_extended=lambda service: service,
     )
@@ -283,7 +290,8 @@ class ServiceService(CRUDService):
     @accepts(
         Str('service'),
         Ref('service-control'),
-        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE', 'SHARING_FTP_WRITE'],
+        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE',
+               'SHARING_NVME_TARGET_WRITE', 'SHARING_FTP_WRITE'],
         audit='Service: restart',
         audit_extended=lambda service: service,
     )
@@ -347,7 +355,8 @@ class ServiceService(CRUDService):
     @accepts(
         Str('service'),
         Ref('service-control'),
-        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE', 'SHARING_FTP_WRITE'],
+        roles=['SERVICE_WRITE', 'SHARING_NFS_WRITE', 'SHARING_SMB_WRITE', 'SHARING_ISCSI_WRITE',
+               'SHARING_NVME_TARGET_WRITE', 'SHARING_FTP_WRITE'],
         audit='Service: reload',
         audit_extended=lambda service: service,
     )

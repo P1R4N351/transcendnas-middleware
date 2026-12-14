@@ -46,7 +46,7 @@ class NVMetNamespaceEntry(BaseModel):
     * "ZVOL": `device_path` is e.g. "zvol/poolname/zvolname"
     * "FILE": `device_path` is e.g. "/mnt/poolmnt/path/to/file". The file will be created if necessary.
     """
-    filesize: int | None = None
+    filesize: Annotated[int, Field(gt=0)] | None = None
     """When `device_type` is "FILE" then this will be the size of the file in bytes."""
     device_uuid: NonEmptyString
     """Unique device identifier for the namespace."""
