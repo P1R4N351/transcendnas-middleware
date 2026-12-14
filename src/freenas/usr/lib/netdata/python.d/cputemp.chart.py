@@ -1,6 +1,17 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-3-Clause
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+import os
+import sys
+
 from bases.FrameworkServices.SimpleService import SimpleService
 from collections import defaultdict
 from copy import deepcopy
+
+# Keep the collector's libsensors binding alongside this source file. Netdata's
+# Python module directory has changed across packaged versions.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from third_party import lm_sensors as sensors
 
 from middlewared.utils.cpu import amd_cpu_temperatures, cpu_info, generic_cpu_temperatures
