@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 import errno
 import libzfs
 
@@ -24,7 +29,9 @@ class ZFSPoolService(CRUDService):
             if filters and len(filters) == 1 and list(filters[0][:2]) in (['id', '='], ['name', '=']):
                 try:
                     pools = [zfs.get(filters[0][2]).asdict(**state_kwargs)]
-                except libzfs.ZFSException:
+                except libzfs.ZFSException as e:
+                    if e.code != libzfs.Error.NOENT.value:
+                        self.logger.error('Failed to query zpool %r', filters[0][2], exc_info=True)
                     pools = []
             else:
                 pools = [i.asdict(**state_kwargs) for i in zfs.pools]
