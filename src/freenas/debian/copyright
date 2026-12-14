@@ -17,6 +17,16 @@ Files: debian/*
 Copyright: 2019 William Grzybowski <william@grzy.org>
 License: BSD-3-Clause
 
+Files: usr/lib/netdata/python.d/third_party/lm_sensors.py
+Copyright: Pavel Rojtberg
+License: LGPL-2.1
+Comment: Imported from Netdata v1.46.3 to retain the CPU temperature collector.
+ Source: https://github.com/netdata/netdata/blob/v1.46.3/src/collectors/python.d.plugin/python_modules/third_party/lm_sensors.py
+
+License: LGPL-2.1
+ On Debian systems, the complete license text is in
+ /usr/share/common-licenses/LGPL-2.1.
+
 License: BSD-3-Clause
  Redistribution and use in source and binary forms, with or without
  modification, are permitted provided that the following conditions
