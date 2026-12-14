@@ -70,7 +70,11 @@ class DownloadIntegrityTest(unittest.TestCase):
         }
 
     def run_download(self, response):
-        requests = SimpleNamespace(get=lambda *args, **kwargs: response)
+        def get(*args, **kwargs):
+            self.request_headers = kwargs['headers']
+            return response
+
+        requests = SimpleNamespace(get=get)
         method = download_method(requests)
         logger = SimpleNamespace(warning=lambda *args: None, info=lambda *args: None)
         middleware = SimpleNamespace(call_sync=lambda *args: self.info, logger=logger)
@@ -90,11 +94,13 @@ class DownloadIntegrityTest(unittest.TestCase):
             content_range=f'bytes 8-{len(self.image) - 1}/{len(self.image)}',
         )))
         self.assertEqual((self.location / 'update.sqsh').read_bytes(), self.image)
+        self.assertEqual(self.request_headers['Range'], 'bytes=8-')
 
     def test_server_ignoring_range_replaces_partial_file(self):
         (self.location / 'update.sqsh').write_bytes(self.image[:8])
         self.assertTrue(self.run_download(Response(self.image)))
         self.assertEqual((self.location / 'update.sqsh').read_bytes(), self.image)
+        self.assertEqual(self.request_headers['Range'], 'bytes=8-')
 
     def test_same_size_corruption_is_removed(self):
         with self.assertRaisesRegex(RuntimeError, 'checksum mismatch'):
