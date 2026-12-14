@@ -15,8 +15,8 @@ from middlewared.plugins.enclosure_.enums import ElementStatus, ElementType
 class JBOFTearDownFailureAlertClass(AlertClass, SimpleOneShotAlertClass):
     category = AlertCategory.HARDWARE
     level = AlertLevel.WARNING
-    title = 'JBOF removal may require reboot'
-    text = 'Incomplete removal of JBOF requires a reboot to cleanup.'
+    title = 'JBOF removal did not finish'
+    text = 'The JBOF removal did not finish. Restart the system to complete cleanup.'
 
     async def delete(self, alerts, query):
         return []
