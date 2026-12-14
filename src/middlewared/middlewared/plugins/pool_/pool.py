@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 import errno
 import os
 
@@ -582,6 +587,9 @@ class PoolService(CRUDService):
         await self.middleware.call('pool.format_disks', job, disks, 0, 30)
 
         options = {
+            # OpenZFS 2.4 enables all supported features on a new pool unless
+            # creation is restricted. This 2.3 set matches the 25.04 baseline.
+            'compatibility': 'openzfs-2.3',
             'feature@lz4_compress': 'enabled',
             'altroot': '/mnt',
             'cachefile': ZPOOL_CACHE_FILE,
@@ -626,6 +634,13 @@ class PoolService(CRUDService):
                 'vdevs': vdevs,
                 'options': options,
                 'fsoptions': fsoptions,
+            })
+
+            # Reopen the normal, explicit Upgrade Pool path without enabling
+            # additional features during creation. Changing this property does
+            # not itself upgrade the pool.
+            await self.middleware.call('zfs.pool.update', data['name'], {
+                'properties': {'compatibility': {'value': 'off'}},
             })
 
             job.set_progress(95, 'Setting pool options')
