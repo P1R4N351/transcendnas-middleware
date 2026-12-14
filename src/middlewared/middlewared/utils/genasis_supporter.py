@@ -111,6 +111,9 @@ def verify_supporter_receipt(receipt, public_keys, now=None):
     keys. The signature covers the exact transmitted header and payload bytes.
     """
     payload, (product, kind) = _verified_payload(receipt, public_keys, RECEIPT_TYPES)
+    allowed = {'iss', 'product', 'receipt_id', 'payment_ref', 'iat'}
+    if set(payload) not in (allowed, allowed | {'exp'}):
+        raise InvalidSupporterReceipt('unsupported receipt claims')
     identity = _verified_identity(payload, product)
     issued_at = payload.get('iat')
     current_time = int(time.time()) if now is None else now
