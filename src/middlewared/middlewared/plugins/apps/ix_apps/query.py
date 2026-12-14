@@ -1,7 +1,13 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 from collections import defaultdict
 from dataclasses import dataclass
 from pkg_resources import parse_version
+
+from middlewared.plugins.catalog.utils import IX_APP_NAME
 
 from .docker.query import list_resources_by_project
 from .metadata import get_collective_config, get_collective_metadata
@@ -37,7 +43,7 @@ def upgrade_available_for_app(
         return parse_version(catalog_app_metadata['version']) < parse_version(
             latest_version
         ), latest_version
-    elif app_metadata['custom_app'] and image_updates_available:
+    elif (app_metadata['custom_app'] or catalog_app_metadata['name'] == IX_APP_NAME) and image_updates_available:
         return True, None
     else:
         return False, None
@@ -125,8 +131,8 @@ def list_apps(
             'image_updates_available': image_updates_available,
             **app_metadata | {'portals': normalize_portal_uris(app_metadata['portals'], host_ip)}
         }
-        if app_data['custom_app'] and image_updates_available:
-            # We want to mark custom apps as upgrade available if image updates are available
+        if (app_data['custom_app'] or app_metadata['metadata']['name'] == IX_APP_NAME) and image_updates_available:
+            # Mark custom and built-in apps as upgradeable when an image update is available
             # so if user tries to upgrade, we will just be pulling a newer version of the image
             # against the same docker tag
             app_data['upgrade_available'] = True
