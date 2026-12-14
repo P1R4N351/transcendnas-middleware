@@ -17,6 +17,7 @@ __all__ = [
     'DockerNvidiaPresentArgs', 'DockerNvidiaPresentResult', 'DockerBackupArgs', 'DockerBackupResult',
     'DockerListBackupArgs', 'DockerListBackupResult', 'DockerRestoreBackupArgs', 'DockerRestoreBackupResult',
     'DockerDeleteBackupArgs', 'DockerDeleteBackupResult',
+    'DockerBackupToPoolArgs', 'DockerBackupToPoolResult',
 ]
 
 
@@ -151,4 +152,12 @@ class DockerDeleteBackupArgs(BaseModel):
 
 
 class DockerDeleteBackupResult(BaseModel):
+    result: None
+
+
+class DockerBackupToPoolArgs(BaseModel):
+    target_pool: NonEmptyString
+
+
+class DockerBackupToPoolResult(BaseModel):
     result: None
