@@ -1,7 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from middlewared.schema import accepts, Bool, Dict, Str
 from middlewared.service import job, private, CallError, Service, pass_app
 import middlewared.sqlalchemy as sa
-from middlewared.plugins.update_.utils import UPLOAD_LOCATION
+from middlewared.plugins.update_.utils import UPLOAD_LOCATION, scale_update_server
 
 import enum
 import errno
@@ -98,7 +102,8 @@ class UpdateService(Service):
         train of currently booted environment.
         """
 
-        self.middleware.call_sync('network.general.will_perform_activity', 'update')
+        if scale_update_server():
+            self.middleware.call_sync('network.general.will_perform_activity', 'update')
 
         data = self.middleware.call_sync('datastore.config', 'system.update')
 
