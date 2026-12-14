@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from middlewared.alert.base import Alert, AlertCategory, AlertClass, AlertLevel, OneShotAlertClass
 from middlewared.api import api_method
 from middlewared.api.current import (CloudCredentialEntry,
@@ -53,6 +58,18 @@ RcloneConfigTuple = namedtuple("RcloneConfigTuple", ["config_path", "remote_path
 logger = logging.getLogger(__name__)
 
 
+def rclone_config_section(name, items):
+    """Write a single section without allowing values to add configuration lines."""
+    lines = [f'[{name}]']
+    for key, value in items.items():
+        value = (json.dumps(value) if isinstance(value, bool) else str(value))
+        value = value.replace('\r', '').replace('\n', '').strip()
+        if value.startswith(('`', '"""')):
+            value = f'"""{value}"""'
+        lines.append(f'{key} = {value}')
+    return '\n'.join(lines) + '\n'
+
+
 class RcloneConfig:
     def __init__(self, cloud_sync):
         self.cloud_sync = cloud_sync
@@ -89,16 +106,15 @@ class RcloneConfig:
             remote_path = f"remote:{remote_path}"
 
             if self.cloud_sync["encryption"]:
-                self.tmp_file.write("[encrypted]\n")
-                self.tmp_file.write("type = crypt\n")
-                self.tmp_file.write(f"remote = {remote_path}\n")
-                self.tmp_file.write("filename_encryption = {}\n".format(
-                    "standard" if self.cloud_sync["filename_encryption"] else "off"))
-                self.tmp_file.write("password = {}\n".format(
-                    rclone_encrypt_password(self.cloud_sync["encryption_password"])))
+                encrypted_section = {
+                    'type': 'crypt',
+                    'remote': remote_path,
+                    'filename_encryption': 'standard' if self.cloud_sync['filename_encryption'] else 'off',
+                    'password': rclone_encrypt_password(self.cloud_sync['encryption_password']),
+                }
                 if self.cloud_sync["encryption_salt"]:
-                    self.tmp_file.write("password2 = {}\n".format(
-                        rclone_encrypt_password(self.cloud_sync["encryption_salt"])))
+                    encrypted_section['password2'] = rclone_encrypt_password(self.cloud_sync['encryption_salt'])
+                self.tmp_file.write(rclone_config_section('encrypted', encrypted_section))
 
                 remote_path = "encrypted:/"
 
@@ -129,11 +145,7 @@ class RcloneConfig:
             self.tmp_file_filter.flush()
             extra_args.extend(["--filter-from", self.tmp_file_filter.name])
 
-        self.tmp_file.write("[remote]\n")
-        for k, v in config.items():
-            if isinstance(v, bool):
-                v = json.dumps(v)
-            self.tmp_file.write(f"{k} = {v}\n")
+        self.tmp_file.write(rclone_config_section('remote', config))
 
         self.tmp_file.flush()
 
