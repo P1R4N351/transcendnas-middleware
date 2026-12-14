@@ -24,12 +24,14 @@ def encoded(value):
 
 def signed(private_key, *, receipt_id='receipt_1234567890123456', payment_ref='payment_1234567890123456',
            product='genasis-supporter', issuer='transcendspectrum.com', issued_at=NOW, key_id='test-key',
-           expires_at=None):
+           expires_at=None, extra_claims=None):
     header = encoded({'alg': 'EdDSA', 'kid': key_id, 'typ': 'genasis-supporter+jws'})
     claims = {'iss': issuer, 'product': product, 'receipt_id': receipt_id,
               'payment_ref': payment_ref, 'iat': issued_at}
     if expires_at is not None:
         claims['exp'] = expires_at
+    if extra_claims:
+        claims.update(extra_claims)
     payload = encoded(claims)
     message = f'{header}.{payload}'
     signature = base64.urlsafe_b64encode(private_key.sign(message.encode())).rstrip(b'=').decode()
@@ -60,6 +62,12 @@ def test_valid_receipt_returns_only_public_badge_identity(signer):
         'receipt_id': 'receipt_1234567890123456', 'payment_ref': 'payment_1234567890123456',
         'kind': 'supporter',
     }
+
+
+def test_personal_or_unknown_claims_cannot_be_stored(signer):
+    private_key, keys = signer
+    with pytest.raises(InvalidSupporterReceipt, match='unsupported receipt claims'):
+        verify_supporter_receipt(signed(private_key, extra_claims={'buyer_email': 'example@example.com'}), keys, NOW)
 
 
 def test_distinct_purchases_stack_but_replays_do_not(signer):
