@@ -139,8 +139,7 @@ class NVMetPortService(CRUDService, NVMetStandbyMixin):
         verrors.check()
 
         async with self._handle_standby_service_state(await self.middleware.call('nvmet.global.running')):
-            if force and port_subsys_ids:
-                await self.middleware.call('nvmet.port_subsys.delete_ids', list(port_subsys_ids))
+            # The association foreign key cascades with the parent delete.
             rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
         await self.middleware.call('nvmet.global.reload')

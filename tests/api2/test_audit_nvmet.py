@@ -11,7 +11,7 @@ from middlewared.test.integration.utils.client import truenas_server
 REDACTED_SECRET = '********'
 MB = 1024 * 1024
 MB_100 = 100 * MB
-HOST1_NQN = 'nqn.host1'
+HOST1_NQN = 'nqn.2026-12.com.example:host1'
 HOST1_KEY = 'DHHC-1:01:rxc6XaoJgTSN7GID7gPQidMAskFym01wNHdw5B3RA33UFFIc:'
 REDACTED_SECRET = '********'
 SUBSYS_NAME = 'subsys1'

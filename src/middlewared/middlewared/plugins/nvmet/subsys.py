@@ -127,44 +127,32 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
         verrors = ValidationErrors()
         namespace_ids = {x['id']: x['nsid'] for x in
                          await self.middleware.call('nvmet.namespace.query', [['subsys.id', '=', id_]])}
-        if namespace_ids:
-            if not force:
-                count = len(namespace_ids)
-                if count == 1:
-                    name = list(namespace_ids.values())[0]
-                    verrors.add('nvmet_subsys_delete.id',
-                                f'Subsystem {subsys["name"]} contains 1 namespace: {name}')
-                else:
-                    names = list(namespace_ids.values())
-                    names.sort()
-                    names = [str(name) for name in names[:3]]
-                    postfix = ",..." if count > 3 else ""
-                    verrors.add('nvmet_subsys_delete.id',
-                                f'Subsystem {subsys["name"]} contains {count} namespaces: {",".join(names)}{postfix}')
+        if namespace_ids and not force:
+            count = len(namespace_ids)
+            if count == 1:
+                name = list(namespace_ids.values())[0]
+                verrors.add('nvmet_subsys_delete.id',
+                            f'Subsystem {subsys["name"]} contains 1 namespace: {name}')
+            else:
+                names = list(namespace_ids.values())
+                names.sort()
+                names = [str(name) for name in names[:3]]
+                postfix = ",..." if count > 3 else ""
+                verrors.add('nvmet_subsys_delete.id',
+                            f'Subsystem {subsys["name"]} contains {count} namespaces: {",".join(names)}{postfix}')
 
         port_subsys_ids = [x['id'] for x in await self.middleware.call('nvmet.port_subsys.query',
                                                                        [['subsys.id', '=', id_]],
                                                                        {'select': ['id']})]
-        if port_subsys_ids:
-            if not force:
-                count = len(port_subsys_ids)
-                verrors.add('nvmet_subsys_delete.id',
-                            f'Subsystem {subsys["name"]} visible on {count} {"ports" if count > 1 else "port"}')
+        if port_subsys_ids and not force:
+            count = len(port_subsys_ids)
+            verrors.add('nvmet_subsys_delete.id',
+                        f'Subsystem {subsys["name"]} visible on {count} {"ports" if count > 1 else "port"}')
 
         verrors.check()
 
-        # We will allow a subsys to be deleted, even if it currently has allowed_hosts configured
-        host_subsys_ids = [x['id'] for x in await self.middleware.call('nvmet.host_subsys.query',
-                                                                       [['subsys.id', '=', id_]],
-                                                                       {'select': ['id']})]
-
         async with self._handle_standby_service_state(await self.middleware.call('nvmet.global.running')):
-            if force and namespace_ids:
-                await self.middleware.call('nvmet.namespace.delete_ids', list(namespace_ids))
-            if force and port_subsys_ids:
-                await self.middleware.call('nvmet.port_subsys.delete_ids', port_subsys_ids)
-            if host_subsys_ids:
-                await self.middleware.call('nvmet.host_subsys.delete_ids', host_subsys_ids)
+            # Namespace, host and port associations cascade atomically in SQLite.
             rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
 
         await self.middleware.call('nvmet.global.reload')

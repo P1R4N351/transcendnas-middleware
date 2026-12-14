@@ -19,8 +19,8 @@ class NVMetHostSubsysModel(sa.Model):
     __tablename__ = 'services_nvmet_host_subsys'
 
     id = sa.Column(sa.Integer(), primary_key=True)
-    nvmet_host_subsys_host_id = sa.Column(sa.ForeignKey('services_nvmet_host.id'), index=True)
-    nvmet_host_subsys_subsys_id = sa.Column(sa.ForeignKey('services_nvmet_subsys.id'), index=True)
+    nvmet_host_subsys_host_id = sa.Column(sa.ForeignKey('services_nvmet_host.id', ondelete='CASCADE'), index=True)
+    nvmet_host_subsys_subsys_id = sa.Column(sa.ForeignKey('services_nvmet_subsys.id', ondelete='CASCADE'), index=True)
 
 
 class NVMetHostSubsysService(CRUDService):
@@ -30,9 +30,16 @@ class NVMetHostSubsysService(CRUDService):
         datastore = 'services.nvmet_host_subsys'
         datastore_prefix = 'nvmet_host_subsys_'
         datastore_extend_fk = ['host', 'subsys']
+        datastore_extend = 'nvmet.host_subsys.extend'
         cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetHostSubsysEntry
+
+    @private
+    async def extend(self, data):
+        data['host'] = await self.middleware.call('nvmet.host.get_instance', data['host']['id'])
+        data['subsys'] = await self.middleware.call('nvmet.subsys.get_instance', data['subsys']['id'])
+        return data
 
     @api_method(
         NVMetHostSubsysCreateArgs,
@@ -116,12 +123,6 @@ class NVMetHostSubsysService(CRUDService):
 
         await self.middleware.call('nvmet.global.reload')
         return rv
-
-    @private
-    async def delete_ids(self, to_remove):
-        # This is called internally (from nvmet.host.delete).  Does not require
-        # a reload, because the caller will perform one
-        return await self.middleware.call('datastore.delete', self._config.datastore, [['id', 'in', to_remove]])
 
     async def __validate(self, verrors, data, schema_name, old=None):
         host_id = data.get('host_id')

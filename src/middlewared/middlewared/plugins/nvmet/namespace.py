@@ -52,7 +52,7 @@ class NVMetNamespaceModel(sa.Model):
 
     id = sa.Column(sa.Integer(), primary_key=True)
     nvmet_namespace_nsid = sa.Column(sa.Integer())
-    nvmet_namespace_subsys_id = sa.Column(sa.ForeignKey('services_nvmet_subsys.id'), index=True)
+    nvmet_namespace_subsys_id = sa.Column(sa.ForeignKey('services_nvmet_subsys.id', ondelete='CASCADE'), index=True)
     nvmet_namespace_device_type = sa.Column(sa.Integer())
     nvmet_namespace_device_path = sa.Column(sa.String(255), unique=True)
     nvmet_namespace_filesize = sa.Column(sa.Integer(), nullable=True)
@@ -167,6 +167,7 @@ class NVMetNamespaceService(SharingService):
     @private
     async def extend(self, data):
         data['device_type'] = NAMESPACE_DEVICE_TYPE.by_db(data['device_type']).api
+        data['subsys'] = await self.middleware.call('nvmet.subsys.get_instance', data['subsys']['id'])
         return data
 
     @private
@@ -179,12 +180,6 @@ class NVMetNamespaceService(SharingService):
             del data['subsys']
         data.pop(self.locked_field, None)
         return data
-
-    @private
-    async def delete_ids(self, to_remove):
-        # This is called internally (from nvmet.subsys.delete).  Does not require
-        # a reload, because the caller will perform one
-        return await self.middleware.call('datastore.delete', self._config.datastore, [['id', 'in', to_remove]])
 
     @private
     def save_file(self, data, schema_name, verrors, old=None):

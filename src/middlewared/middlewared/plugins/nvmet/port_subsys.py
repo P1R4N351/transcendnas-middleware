@@ -20,8 +20,8 @@ class NVMetPortSubsysModel(sa.Model):
     __tablename__ = 'services_nvmet_port_subsys'
 
     id = sa.Column(sa.Integer(), primary_key=True)
-    nvmet_port_subsys_port_id = sa.Column(sa.ForeignKey('services_nvmet_port.id'), index=True)
-    nvmet_port_subsys_subsys_id = sa.Column(sa.ForeignKey('services_nvmet_subsys.id'), index=True)
+    nvmet_port_subsys_port_id = sa.Column(sa.ForeignKey('services_nvmet_port.id', ondelete='CASCADE'), index=True)
+    nvmet_port_subsys_subsys_id = sa.Column(sa.ForeignKey('services_nvmet_subsys.id', ondelete='CASCADE'), index=True)
 
 
 class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
@@ -31,9 +31,16 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
         datastore = 'services.nvmet_port_subsys'
         datastore_prefix = 'nvmet_port_subsys_'
         datastore_extend_fk = ['port', 'subsys']
+        datastore_extend = 'nvmet.port_subsys.extend'
         cli_private = True
         role_prefix = 'SHARING_NVME_TARGET'
         entry = NVMetPortSubsysEntry
+
+    @private
+    async def extend(self, data):
+        data['port'] = await self.middleware.call('nvmet.port.get_instance', data['port']['id'])
+        data['subsys'] = await self.middleware.call('nvmet.subsys.get_instance', data['subsys']['id'])
+        return data
 
     @api_method(
         NVMetPortSubsysCreateArgs,
@@ -120,12 +127,6 @@ class NVMetPortSubsysService(CRUDService, NVMetStandbyMixin):
 
         await self.middleware.call('nvmet.global.reload')
         return rv
-
-    @private
-    async def delete_ids(self, to_remove):
-        # This is called internally (from nvmet.port.delete).  Does not require
-        # a reload, because the caller will perform one
-        return await self.middleware.call('datastore.delete', self._config.datastore, [['id', 'in', to_remove]])
 
     async def __validate(self, verrors, data, schema_name, old=None):
         port_id = data.get('port_id')

@@ -3,6 +3,8 @@
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import base64
+import binascii
+import zlib
 
 import middlewared.sqlalchemy as sa
 from middlewared.api import api_method
@@ -23,6 +25,24 @@ from middlewared.service import CRUDService, ValidationErrors, private
 from middlewared.service_exception import CallError
 from middlewared.utils import run
 from .constants import DHCHAP_DHGROUP, DHCHAP_HASH
+
+
+def validate_dhchap_key(key):
+    parts = key.split(':')
+    if len(parts) != 4 or parts[0] != 'DHHC-1' or parts[3] or parts[1] not in ('00', '01', '02', '03'):
+        raise ValueError('Invalid DH-CHAP key format')
+
+    try:
+        decoded = base64.b64decode(parts[2], validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise ValueError('Invalid DH-CHAP key encoding') from e
+
+    secret_length = len(decoded) - 4
+    expected = {'00': (32, 48, 64), '01': (32,), '02': (48,), '03': (64,)}[parts[1]]
+    if secret_length not in expected:
+        raise ValueError('Invalid DH-CHAP secret length')
+    if int.from_bytes(decoded[-4:], 'little') != zlib.crc32(decoded[:-4]):
+        raise ValueError('Invalid DH-CHAP key checksum')
 
 
 class NVMetHostModel(sa.Model):
@@ -116,22 +136,20 @@ class NVMetHostService(CRUDService):
 
         host_subsys_ids = {x['id']: x['subsys']['name'] for x in
                            await self.middleware.call('nvmet.host_subsys.query', [['host.id', '=', id_]])}
-        if host_subsys_ids:
-            if force:
-                await self.middleware.call('nvmet.host_subsys.delete_ids', list(host_subsys_ids))
+        if host_subsys_ids and not force:
+            count = len(host_subsys_ids)
+            if count == 1:
+                name = list(host_subsys_ids.values())[0]
+                verrors.add('nvmet_host_delete.id',
+                            f'Host {host["hostnqn"]} used by 1 subsystem: {name}')
             else:
-                count = len(host_subsys_ids)
-                if count == 1:
-                    name = list(host_subsys_ids.values())[0]
-                    verrors.add('nvmet_host_delete.id',
-                                f'Host {host["hostnqn"]} used by 1 subsystem: {name}')
-                else:
-                    names = list(host_subsys_ids.values())[:3]
-                    postfix = ",..." if count > 3 else ""
-                    verrors.add('nvmet_host_delete.id',
-                                f'Host {host["hostnqn"]} used by {count} subsystems: {",".join(names)}{postfix}')
+                names = list(host_subsys_ids.values())[:3]
+                postfix = ",..." if count > 3 else ""
+                verrors.add('nvmet_host_delete.id',
+                            f'Host {host["hostnqn"]} used by {count} subsystems: {",".join(names)}{postfix}')
         verrors.check()
 
+        # The association foreign key cascades in the same database statement.
         rv = await self.middleware.call('datastore.delete', self._config.datastore, id_)
         await self.middleware.call('nvmet.global.reload')
         return rv
@@ -158,23 +176,10 @@ class NVMetHostService(CRUDService):
         for keyname in ('dhchap_key', 'dhchap_ctrl_key'):
             key = data.get(keyname)
             if key is not None:
-                match key[:10]:
-                    case 'DHHC-1:00:':
-                        if key[-1] != ':':
-                            verrors.add(f'{schema_name}.{keyname}',
-                                        'Unexpected key termination. Use "nvme gen-dhchap-key" to generate.')
-                    case 'DHHC-1:01:':
-                        if len(base64.b64decode(key.split(':')[2])) != 36:
-                            verrors.add(f'{schema_name}.{keyname}', 'Expected key length of 32')
-                    case 'DHHC-1:02:':
-                        if len(base64.b64decode(key.split(':')[2])) != 52:
-                            verrors.add(f'{schema_name}.{keyname}', 'Expected key length of 48')
-                    case 'DHHC-1:03:':
-                        if len(base64.b64decode(key.split(':')[2])) != 68:
-                            verrors.add(f'{schema_name}.{keyname}', 'Expected key length of 64')
-                    case _:
-                        verrors.add(f'{schema_name}.{keyname}',
-                                    'Unexpected key format. Use "nvme gen-dhchap-key" to generate.')
+                try:
+                    validate_dhchap_key(key)
+                except ValueError as e:
+                    verrors.add(f'{schema_name}.{keyname}', str(e))
 
     @api_method(NVMetHostGenerateKeyArgs, NVMetHostGenerateKeyResult, roles=['SHARING_NVME_TARGET_WRITE'])
     async def generate_key(self, dhchap_hash, nqn):

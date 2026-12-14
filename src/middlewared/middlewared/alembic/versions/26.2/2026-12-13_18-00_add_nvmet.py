@@ -73,8 +73,8 @@ def upgrade():
                     sa.Column('id', sa.Integer(), nullable=False),
                     sa.Column('nvmet_host_subsys_host_id', sa.Integer(), nullable=False),
                     sa.Column('nvmet_host_subsys_subsys_id', sa.Integer(), nullable=False),
-                    sa.ForeignKeyConstraint(['nvmet_host_subsys_host_id'], ['services_nvmet_host.id'], name=op.f('fk_services_nvmet_host_subsys_nvmet_host_subsys_host_id_services_nvmet_host')),
-                    sa.ForeignKeyConstraint(['nvmet_host_subsys_subsys_id'], ['services_nvmet_subsys.id'], name=op.f('fk_services_nvmet_host_subsys_nvmet_host_subsys_subsys_id_services_nvmet_subsys')),
+                    sa.ForeignKeyConstraint(['nvmet_host_subsys_host_id'], ['services_nvmet_host.id'], name=op.f('fk_services_nvmet_host_subsys_nvmet_host_subsys_host_id_services_nvmet_host'), ondelete='CASCADE'),
+                    sa.ForeignKeyConstraint(['nvmet_host_subsys_subsys_id'], ['services_nvmet_subsys.id'], name=op.f('fk_services_nvmet_host_subsys_nvmet_host_subsys_subsys_id_services_nvmet_subsys'), ondelete='CASCADE'),
                     sa.PrimaryKeyConstraint('id', name=op.f('pk_services_nvmet_host_subsys')),
                     sqlite_autoincrement=True)
     with op.batch_alter_table('services_nvmet_host_subsys', schema=None) as batch_op:
@@ -91,7 +91,7 @@ def upgrade():
                     sa.Column('nvmet_namespace_device_uuid', sa.String(length=40), nullable=False),
                     sa.Column('nvmet_namespace_device_nguid', sa.String(length=40), nullable=False),
                     sa.Column('nvmet_namespace_enabled', sa.Boolean(), nullable=False),
-                    sa.ForeignKeyConstraint(['nvmet_namespace_subsys_id'], ['services_nvmet_subsys.id'], name=op.f('fk_services_nvmet_namespace_nvmet_namespace_subsys_id_services_nvmet_subsys')),
+                    sa.ForeignKeyConstraint(['nvmet_namespace_subsys_id'], ['services_nvmet_subsys.id'], name=op.f('fk_services_nvmet_namespace_nvmet_namespace_subsys_id_services_nvmet_subsys'), ondelete='CASCADE'),
                     sa.PrimaryKeyConstraint('id', name=op.f('pk_services_nvmet_namespace')),
                     sa.UniqueConstraint('nvmet_namespace_device_nguid', name=op.f('uq_services_nvmet_namespace_nvmet_namespace_device_nguid')),
                     sa.UniqueConstraint('nvmet_namespace_device_path', name=op.f('uq_services_nvmet_namespace_nvmet_namespace_device_path')),
@@ -104,8 +104,8 @@ def upgrade():
                     sa.Column('id', sa.Integer(), nullable=False),
                     sa.Column('nvmet_port_subsys_port_id', sa.Integer(), nullable=False),
                     sa.Column('nvmet_port_subsys_subsys_id', sa.Integer(), nullable=False),
-                    sa.ForeignKeyConstraint(['nvmet_port_subsys_port_id'], ['services_nvmet_port.id'], name=op.f('fk_services_nvmet_port_subsys_nvmet_port_subsys_port_id_services_nvmet_port')),
-                    sa.ForeignKeyConstraint(['nvmet_port_subsys_subsys_id'], ['services_nvmet_subsys.id'], name=op.f('fk_services_nvmet_port_subsys_nvmet_port_subsys_subsys_id_services_nvmet_subsys')),
+                    sa.ForeignKeyConstraint(['nvmet_port_subsys_port_id'], ['services_nvmet_port.id'], name=op.f('fk_services_nvmet_port_subsys_nvmet_port_subsys_port_id_services_nvmet_port'), ondelete='CASCADE'),
+                    sa.ForeignKeyConstraint(['nvmet_port_subsys_subsys_id'], ['services_nvmet_subsys.id'], name=op.f('fk_services_nvmet_port_subsys_nvmet_port_subsys_subsys_id_services_nvmet_subsys'), ondelete='CASCADE'),
                     sa.PrimaryKeyConstraint('id', name=op.f('pk_services_nvmet_port_subsys')),
                     sqlite_autoincrement=True)
     with op.batch_alter_table('services_nvmet_port_subsys', schema=None) as batch_op:

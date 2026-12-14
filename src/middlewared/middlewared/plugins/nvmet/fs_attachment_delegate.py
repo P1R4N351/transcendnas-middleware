@@ -16,7 +16,7 @@ class NVMetNamespaceAttachmentDelegate(LockableFSAttachmentDelegate):
     async def restart_reload_services(self, attachments):
         await self.middleware.call('nvmet.global.reload')
 
-    async def toggle(self, attachments, enabled):
+    async def _set_kernel_state(self, attachments, enabled):
         for attachment in attachments:
             action = 'start' if enabled else 'stop'
             try:
@@ -25,10 +25,10 @@ class NVMetNamespaceAttachmentDelegate(LockableFSAttachmentDelegate):
                 self.middleware.logger.warning('Unable to %s %r: %s', action, attachment['id'], e)
 
     async def stop(self, attachments):
-        await self.toggle(attachments, False)
+        await self._set_kernel_state(attachments, False)
 
     async def start(self, attachments):
-        await self.toggle(attachments, True)
+        await self._set_kernel_state(attachments, True)
 
 
 async def setup(middleware):
