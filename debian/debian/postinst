@@ -1,4 +1,8 @@
 #!/bin/sh -ex
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
 mkdir -p /var/trash
 for file in \
@@ -84,8 +88,9 @@ systemctl mask mdadm.service mdmonitor.service
 # on large disk systems
 systemctl mask lvm2-monitor.service
 
-# ipa-epn.service is in conflict with our implementation of support for IPA
-systemctl mask ipa-epn.service
+# IPA's password-expiry notifier conflicts with middleware's IPA support.
+# Mask its timer too so it does not try to start the masked service at boot.
+systemctl mask ipa-epn.service ipa-epn.timer
 
 systemctl set-default truenas.target
 
