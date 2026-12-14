@@ -543,10 +543,6 @@ CREATE TABLE "services_iscsitargetportalip" (
 	CONSTRAINT fk_services_iscsitargetportalip_iscsi_target_portalip_portal_id_services_iscsitargetportal FOREIGN KEY(iscsi_target_portalip_portal_id) REFERENCES services_iscsitargetportal (id)
 );
 CREATE TABLE "services_iscsitargettoextent" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "iscsi_extent_id" integer NOT NULL REFERENCES "services_iscsitargetextent" ("id"), "iscsi_target_id" integer NOT NULL REFERENCES "services_iscsitarget" ("id"), "iscsi_lunid" integer NOT NULL);
-CREATE TABLE "services_kubernetes" (
-	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-	pool VARCHAR(255)
-);
 CREATE TABLE "services_nfs" (
 	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 	nfs_srv_servers INTEGER,
@@ -1328,7 +1324,6 @@ INSERT INTO "sqlite_sequence" VALUES('network_lagginterface',0);
 INSERT INTO "sqlite_sequence" VALUES('tasks_cloud_backup',0);
 INSERT INTO "sqlite_sequence" VALUES('services_iscsitargetportal',0);
 INSERT INTO "sqlite_sequence" VALUES('account_api_key',0);
-INSERT INTO "sqlite_sequence" VALUES('services_kubernetes',0);
 INSERT INTO "sqlite_sequence" VALUES('system_acmednsauthenticator',0);
 INSERT INTO "sqlite_sequence" VALUES('vm_device',0);
 INSERT INTO "sqlite_sequence" VALUES('reporting_exporters',0);
