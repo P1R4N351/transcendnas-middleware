@@ -7,9 +7,33 @@ import pytest
 from middlewared.service_exception import ValidationErrors
 from middlewared.pytest.unit.helpers import load_compound_service
 from middlewared.pytest.unit.middleware import Middleware
+from middlewared.plugins.vm.supervisor.domain_xml import os_xml
+from middlewared.api.current import VMEntry
 
 
 VMService = load_compound_service('vm')
+
+
+@pytest.mark.parametrize('code,vars_template', [
+    ('OVMF_CODE_4M.fd', 'OVMF_VARS_4M.fd'),
+    ('OVMF_CODE_4M.ms.fd', 'OVMF_VARS_4M.ms.fd'),
+    ('OVMF_CODE_4M.secboot.fd', 'OVMF_VARS_4M.fd'),
+    ('OVMF_CODE_4M.secboot.strictnx.fd', 'OVMF_VARS_4M.fd'),
+])
+def test_ovmf_code_uses_matching_variable_store(code, vars_template):
+    vm = {
+        'bootloader': 'UEFI', 'arch_type': None, 'machine_type': None,
+        'bootloader_ovmf': code, 'enable_secure_boot': False,
+        'id': 3, 'name': 'new_vm',
+    }
+    xml = os_xml(vm)
+    assert xml.find('loader').text == f'/usr/share/OVMF/{code}'
+    assert xml.find('nvram').get('template') == f'/usr/share/OVMF/{vars_template}'
+    assert xml.find('nvram').text == '/data/subsystems/vm/nvram/3_new_vm_VARS.fd'
+
+
+def test_new_vm_uses_current_ovmf_by_default():
+    assert VMEntry.model_fields['bootloader_ovmf'].default == 'OVMF_CODE_4M.fd'
 
 
 @pytest.mark.parametrize('ha_capable,license_features,should_work', [

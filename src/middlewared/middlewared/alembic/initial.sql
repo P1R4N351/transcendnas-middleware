@@ -1215,7 +1215,7 @@ CREATE TABLE "vm_vm" (
 	ensure_display_device BOOLEAN DEFAULT '1' NOT NULL,
 	arch_type VARCHAR(255),
 	machine_type VARCHAR(255)
-, uuid VARCHAR(255) DEFAULT '' NOT NULL, cpuset TEXT, nodeset TEXT, pin_vcpus BOOLEAN DEFAULT '0' NOT NULL, min_memory INTEGER, hyperv_enlightenments BOOLEAN DEFAULT '0' NOT NULL, suspend_on_snapshot BOOLEAN DEFAULT '0' NOT NULL, command_line_args TEXT DEFAULT '' NOT NULL, bootloader_ovmf VARCHAR(1024) DEFAULT 'OVMF_CODE.fd' NOT NULL, trusted_platform_module BOOLEAN DEFAULT '0' NOT NULL, enable_cpu_topology_extension BOOLEAN DEFAULT '0' NOT NULL, enable_secure_boot BOOLEAN DEFAULT '0' NOT NULL);
+, uuid VARCHAR(255) DEFAULT '' NOT NULL, cpuset TEXT, nodeset TEXT, pin_vcpus BOOLEAN DEFAULT '0' NOT NULL, min_memory INTEGER, hyperv_enlightenments BOOLEAN DEFAULT '0' NOT NULL, suspend_on_snapshot BOOLEAN DEFAULT '0' NOT NULL, command_line_args TEXT DEFAULT '' NOT NULL, bootloader_ovmf VARCHAR(1024) DEFAULT 'OVMF_CODE_4M.fd' NOT NULL, trusted_platform_module BOOLEAN DEFAULT '0' NOT NULL, enable_cpu_topology_extension BOOLEAN DEFAULT '0' NOT NULL, enable_secure_boot BOOLEAN DEFAULT '0' NOT NULL);
 CREATE UNIQUE INDEX "directoryservice_kerberosrealm_krb_realm" ON "directoryservice_kerberosrealm"("krb_realm");
 CREATE UNIQUE INDEX "services_iscsitargettoextent_iscsi_target_id_757cc851_uniq" ON "services_iscsitargettoextent" ("iscsi_target_id", "iscsi_extent_id");
 CREATE UNIQUE INDEX services_iscsitargetgroups_iscsi_target_id__iscsi_target_portalgroup_id ON services_iscsitargetgroups (iscsi_target_id, iscsi_target_portalgroup_id);

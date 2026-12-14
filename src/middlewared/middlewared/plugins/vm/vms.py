@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import asyncio
 import errno
 import functools
@@ -60,7 +64,7 @@ class VMModel(sa.Model):
     machine_type = sa.Column(sa.String(255), default=None, nullable=True)
     uuid = sa.Column(sa.String(255))
     command_line_args = sa.Column(sa.Text(), default='', nullable=False)
-    bootloader_ovmf = sa.Column(sa.String(1024), default='OVMF_CODE.fd')
+    bootloader_ovmf = sa.Column(sa.String(1024), default='OVMF_CODE_4M.fd')
     trusted_platform_module = sa.Column(sa.Boolean(), default=False)
     enable_cpu_topology_extension = sa.Column(sa.Boolean(), default=False)
     enable_secure_boot = sa.Column(sa.Boolean(), default=False, nullable=False)

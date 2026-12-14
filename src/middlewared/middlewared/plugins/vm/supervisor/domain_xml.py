@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 import shlex
 
@@ -263,14 +267,26 @@ def os_xml(vm_data):
         }
     )]
     if vm_data['bootloader'] == 'UEFI':
+        code = vm_data['bootloader_ovmf']
+        # A new VM needs a variable store with the same flash layout as its code.
+        # Existing per-VM NVRAM is never replaced by this template.
+        nvram_template = {
+            'OVMF_CODE_4M.fd': 'OVMF_VARS_4M.fd',
+            'OVMF_CODE_4M.ms.fd': 'OVMF_VARS_4M.ms.fd',
+            'OVMF_CODE_4M.secboot.fd': 'OVMF_VARS_4M.fd',
+            'OVMF_CODE_4M.secboot.strictnx.fd': 'OVMF_VARS_4M.fd',
+        }.get(code)
+        nvram_attributes = {
+            'text': os.path.join(SYSTEM_NVRAM_FOLDER_PATH, get_vm_nvram_file_name(vm_data)),
+        }
         children.extend([
             create_element(
-                'loader', attribute_dict={'text': f'/usr/share/OVMF/{vm_data["bootloader_ovmf"]}'},
+                'loader', attribute_dict={'text': f'/usr/share/OVMF/{code}'},
                 readonly='yes', type='pflash', secure='yes' if vm_data['enable_secure_boot'] else 'no',
             ),
-            create_element('nvram', attribute_dict={
-                'text': os.path.join(SYSTEM_NVRAM_FOLDER_PATH, get_vm_nvram_file_name(vm_data)),
-            })
+            create_element('nvram', attribute_dict=nvram_attributes, **(
+                {'template': f'/usr/share/OVMF/{nvram_template}'} if nvram_template else {}
+            ))
         ])
 
     return create_element('os', attribute_dict={'children': children})

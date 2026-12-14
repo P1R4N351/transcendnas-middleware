@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import uuid
 
 from typing import Literal
@@ -57,7 +61,7 @@ class VMEntry(BaseModel):
     min_memory: int | None = Field(ge=20, default=None)
     hyperv_enlightenments: bool = False
     bootloader: Literal['UEFI_CSM', 'UEFI'] = 'UEFI'
-    bootloader_ovmf: str = 'OVMF_CODE.fd'
+    bootloader_ovmf: str = 'OVMF_CODE_4M.fd'
     autostart: bool = True
     hide_from_msr: bool = False
     ensure_display_device: bool = True
