@@ -24,8 +24,8 @@ def encoded(value):
 
 def signed(private_key, *, receipt_id='receipt_1234567890123456', payment_ref='payment_1234567890123456',
            product='genasis-supporter', issuer='transcendspectrum.com', issued_at=NOW, key_id='test-key',
-           expires_at=None):
-    header = encoded({'alg': 'EdDSA', 'kid': key_id, 'typ': 'genasis-supporter+jws'})
+           expires_at=None, typ='genasis-supporter+jws'):
+    header = encoded({'alg': 'EdDSA', 'kid': key_id, 'typ': typ})
     claims = {'iss': issuer, 'product': product, 'receipt_id': receipt_id,
               'payment_ref': payment_ref, 'iat': issued_at}
     if expires_at is not None:
@@ -77,6 +77,40 @@ def test_distinct_purchases_stack_but_replays_do_not(signer):
     with pytest.raises(InvalidSupporterReceipt, match='associated with another payment'):
         merge_verified_receipts([first], [signed(private_key,
             payment_ref='payment_9876543210987654')], keys, NOW)
+
+
+def test_planet_forbidden_is_distinct_from_ordinary_supporter(signer):
+    private_key, keys = signer
+    supporter = signed(private_key)
+    contributor = signed(private_key, receipt_id='planet_receipt_1234567890123456',
+                         payment_ref='planet_payment_1234567890123456',
+                         product='genasis-planet-forbidden', typ='genasis-planet-forbidden+jws')
+    assert verify_supporter_receipt(contributor, keys, NOW)['kind'] == 'contributor'
+    assert verified_badges([supporter, contributor, contributor], keys, NOW) == [
+        {'kind': 'supporter'}, {'kind': 'contributor'},
+    ]
+    with pytest.raises(InvalidSupporterReceipt, match='wrong issuer or product'):
+        verify_supporter_receipt(signed(private_key, product='genasis-planet-forbidden'), keys, NOW)
+    with pytest.raises(InvalidSupporterReceipt, match='wrong issuer or product'):
+        verify_supporter_receipt(signed(private_key, typ='genasis-planet-forbidden+jws'), keys, NOW)
+
+
+def test_planet_revocation_suppresses_only_its_signed_entitlement(signer):
+    private_key, keys = signer
+    supporter = signed(private_key)
+    contributor = signed(private_key, receipt_id='planet_receipt_1234567890123456',
+                         payment_ref='planet_payment_1234567890123456',
+                         product='genasis-planet-forbidden', typ='genasis-planet-forbidden+jws')
+    revoked = signed_revocation(private_key, receipt_id='planet_receipt_1234567890123456',
+                                payment_ref='planet_payment_1234567890123456',
+                                product='genasis-planet-forbidden',
+                                typ='genasis-planet-forbidden-revocation+jws')
+    assert verified_badges([supporter, contributor], keys, NOW, [revoked]) == [{'kind': 'supporter'}]
+    with pytest.raises(InvalidSupporterReceipt, match='revoked'):
+        merge_verified_receipts([supporter], [contributor], keys, NOW, [revoked])
+    with pytest.raises(InvalidSupporterReceipt, match='wrong issuer or product'):
+        verify_supporter_revocation(signed_revocation(private_key,
+            product='genasis-supporter', typ='genasis-planet-forbidden-revocation+jws'), keys, NOW)
 
 
 @pytest.mark.parametrize('change', [

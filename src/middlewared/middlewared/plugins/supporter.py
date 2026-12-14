@@ -15,9 +15,13 @@ from middlewared.utils.genasis_supporter import (
 )
 
 
-# Add issuer public keys only after the purchase and receipt issuer are qualified.
-# Private signing keys must never be installed on the appliance.
-ISSUER_PUBLIC_KEYS = {}
+# The appliance stores only the issuer's public verification key. The private
+# signing key remains outside the appliance in the issuer's KMS account.
+ISSUER_PUBLIC_KEYS = {
+    'uzzkcWu1knslMSREX4f-1YD4vY0z3cOu5y7W_ZLdecM': bytes.fromhex(
+        '1c69ef7a3740e80c63942e56b3bcf1bb5c2ae3929a21779b69e73ce30d7d78ad'
+    ),
+}
 RECEIPTS_KEY = 'genasis:supporter_receipts'
 REVOCATIONS_KEY = 'genasis:supporter_revocations'
 
@@ -39,7 +43,7 @@ class SupporterService(Service):
 
     @accepts(roles=['READONLY_ADMIN'])
     @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
-        Str('kind', required=True, enum=['supporter']),
+        Str('kind', required=True, enum=['supporter', 'contributor']),
     )], required=True)))
     async def status(self):
         """Read badges from locally verified receipts without a network request."""
@@ -54,7 +58,7 @@ class SupporterService(Service):
     @accepts(List('receipts', items=[Str('receipt', empty=False)], empty=False, private=True),
              roles=['FULL_ADMIN'])
     @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
-        Str('kind', required=True, enum=['supporter']),
+        Str('kind', required=True, enum=['supporter', 'contributor']),
     )], required=True)))
     async def import_receipts(self, receipts):
         """Import issuer-signed receipts; replays and reissues keep one badge."""
@@ -73,7 +77,7 @@ class SupporterService(Service):
     @accepts(List('revocations', items=[Str('revocation', empty=False)], empty=False, private=True),
              roles=['FULL_ADMIN'])
     @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
-        Str('kind', required=True, enum=['supporter']),
+        Str('kind', required=True, enum=['supporter', 'contributor']),
     )], required=True)))
     async def import_revocations(self, revocations):
         """Import issuer-signed local tombstones; later receipt imports cannot restore badges."""

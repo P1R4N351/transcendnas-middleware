@@ -22,6 +22,11 @@ ISSUER = 'transcendspectrum.com'
 PRODUCT = 'genasis-supporter'
 TYPE = 'genasis-supporter+jws'
 REVOCATION_TYPE = 'genasis-supporter-revocation+jws'
+PLANET_PRODUCT = 'genasis-planet-forbidden'
+PLANET_TYPE = 'genasis-planet-forbidden+jws'
+PLANET_REVOCATION_TYPE = 'genasis-planet-forbidden-revocation+jws'
+RECEIPT_TYPES = {TYPE: (PRODUCT, 'supporter'), PLANET_TYPE: (PLANET_PRODUCT, 'contributor')}
+REVOCATION_TYPES = {REVOCATION_TYPE: PRODUCT, PLANET_REVOCATION_TYPE: PLANET_PRODUCT}
 IDENTIFIER = re.compile(r'^[A-Za-z0-9_-]{16,128}$')
 MAX_RECEIPT_BYTES = 8192
 MAX_CLOCK_SKEW = 300
@@ -62,7 +67,7 @@ def _signature(segment):
     return signature
 
 
-def _verified_payload(receipt, public_keys, expected_type):
+def _verified_payload(receipt, public_keys, allowed_types):
     """Verify the compact JWS before interpreting any issuer claims."""
     if not isinstance(receipt, str) or not receipt.isascii() or len(receipt) > MAX_RECEIPT_BYTES:
         raise InvalidSupporterReceipt('invalid receipt size')
@@ -72,7 +77,8 @@ def _verified_payload(receipt, public_keys, expected_type):
     header, payload = _decode(parts[0]), _decode(parts[1])
     if not isinstance(header, dict) or not isinstance(payload, dict):
         raise InvalidSupporterReceipt('header and payload must be objects')
-    if set(header) != {'alg', 'kid', 'typ'} or header['alg'] != 'EdDSA' or header['typ'] != expected_type:
+    if (set(header) != {'alg', 'kid', 'typ'} or header['alg'] != 'EdDSA' or
+            not isinstance(header['typ'], str) or header['typ'] not in allowed_types):
         raise InvalidSupporterReceipt('unsupported receipt header')
     key = public_keys.get(header['kid']) if isinstance(header['kid'], str) else None
     if key is None:
@@ -83,13 +89,13 @@ def _verified_payload(receipt, public_keys, expected_type):
         )
     except (InvalidSignature, ValueError) as exc:
         raise InvalidSupporterReceipt('invalid receipt signature') from exc
-    return payload
+    return payload, allowed_types[header['typ']]
 
 
-def _verified_identity(payload):
+def _verified_identity(payload, expected_product):
     """Return only identifiers needed for local recognition and revocation."""
 
-    if payload.get('iss') != ISSUER or payload.get('product') != PRODUCT:
+    if payload.get('iss') != ISSUER or payload.get('product') != expected_product:
         raise InvalidSupporterReceipt('wrong issuer or product')
     if not isinstance(payload.get('receipt_id'), str) or not IDENTIFIER.fullmatch(payload['receipt_id']):
         raise InvalidSupporterReceipt('invalid receipt ID')
@@ -104,8 +110,8 @@ def verify_supporter_receipt(receipt, public_keys, now=None):
     ``public_keys`` maps issuer-controlled key IDs to 32-byte Ed25519 public
     keys. The signature covers the exact transmitted header and payload bytes.
     """
-    payload = _verified_payload(receipt, public_keys, TYPE)
-    identity = _verified_identity(payload)
+    payload, (product, kind) = _verified_payload(receipt, public_keys, RECEIPT_TYPES)
+    identity = _verified_identity(payload, product)
     issued_at = payload.get('iat')
     current_time = int(time.time()) if now is None else now
     if type(issued_at) is not int or issued_at < 0 or issued_at > current_time + MAX_CLOCK_SKEW:
@@ -115,15 +121,15 @@ def verify_supporter_receipt(receipt, public_keys, now=None):
         type(expires_at) is not int or expires_at <= issued_at or expires_at <= current_time
     ):
         raise InvalidSupporterReceipt('expired receipt')
-    return {**identity, 'kind': 'supporter'}
+    return {**identity, 'kind': kind}
 
 
 def verify_supporter_revocation(revocation, public_keys, now=None):
     """Verify an issuer-signed offline tombstone for one settled payment."""
-    payload = _verified_payload(revocation, public_keys, REVOCATION_TYPE)
+    payload, product = _verified_payload(revocation, public_keys, REVOCATION_TYPES)
     if set(payload) != {'iss', 'product', 'receipt_id', 'payment_ref', 'iat', 'revoked_at'}:
         raise InvalidSupporterReceipt('unsupported revocation claims')
-    identity = _verified_identity(payload)
+    identity = _verified_identity(payload, product)
     issued_at, revoked_at = payload['iat'], payload['revoked_at']
     current_time = int(time.time()) if now is None else now
     if type(issued_at) is not int or issued_at < 0 or issued_at > current_time + MAX_CLOCK_SKEW:

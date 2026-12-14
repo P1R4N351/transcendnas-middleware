@@ -106,7 +106,7 @@ class SystemService(Service):
         Str('system_product_version', required=True, null=True),
         Dict('license', additional_attrs=True, null=True),  # TODO: Fill this in please
         Dict('supporter_status', List('badges', items=[Dict('badge',
-            Str('kind', required=True, enum=['supporter']),
+            Str('kind', required=True, enum=['supporter', 'contributor']),
         )], required=True), required=True),
         Datetime('boottime', required=True),
         Datetime('datetime', required=True),
