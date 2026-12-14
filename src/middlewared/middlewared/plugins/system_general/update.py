@@ -92,11 +92,10 @@ class SystemGeneralService(ConfigService):
                 'certificate.get_instance', data['ui_certificate']['id']
             )
 
-        data['usage_collection_is_set'] = data['usage_collection'] is not None
-        if data['usage_collection'] is None:
-            # Under no circumstances under GPOS STIG mode should usage_collection show enabled
-            security_config = await self.middleware.call('system.security.config')
-            data['usage_collection'] = not security_config['enable_gpos_stig']
+        # The legacy database field is retained for upgrade compatibility, but this fork
+        # has no vendor usage-collection service.
+        data['usage_collection_is_set'] = True
+        data['usage_collection'] = False
 
         data.pop('pwenc_check')
 
@@ -194,13 +193,10 @@ class SystemGeneralService(ConfigService):
                     )
                 )
 
-        # Cannot enable usage_collection when STIG is enabled
-        security_config = await self.middleware.call('system.security.config')
-        usage_collection = data.get('usage_collection')
-        if usage_collection and security_config['enable_gpos_stig']:
+        if data.get('usage_collection'):
             verrors.add(
                 'usage_collection',
-                'Usage collection is not allowed in GPOS STIG mode',
+                'Vendor usage collection is unavailable',
             )
 
         return verrors

@@ -1,78 +1,27 @@
-import asyncio
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import json
-import os
-import random
 import subprocess
 from collections import defaultdict
 
-import aiohttp
-
 from middlewared.service import Service
 from middlewared.utils.mount import getmntinfo
-from middlewared.utils.time_utils import utc_now
-
-
-USAGE_URL = 'https://usage.truenas.com/submit'
 
 
 class UsageService(Service):
-
-    FAILED_RETRIES = 3
 
     class Config:
         private = True
 
     async def start(self):
-        retries = self.FAILED_RETRIES
-        while retries:
-            if (
-                not await self.middleware.call('failover.is_single_master_node') or not await self.middleware.call(
-                    'network.general.can_perform_activity', 'usage'
-                )
-            ):
-                break
-
-            if (await self.middleware.call('system.general.config'))['usage_collection']:
-                restrict_usage = []
-            else:
-                restrict_usage = ['gather_total_capacity', 'gather_system_version']
-
-            try:
-                await self.middleware.call(
-                    'usage.submit_stats', await self.middleware.call('usage.gather', restrict_usage)
-                )
-            except Exception as e:
-                # We still want to schedule the next call
-                self.logger.error(e)
-                retries -= 1
-                if retries:
-                    self.logger.debug('Retrying gathering stats after 30 minutes')
-                    await asyncio.sleep(1800)
-            else:
-                break
-
-        event_loop = asyncio.get_event_loop()
-        now = utc_now()
-        scheduled = (
-            now.replace(hour=23, minute=59, second=59) - now
-        ).total_seconds() + random.uniform(1, 86400)
-
-        event_loop.call_later(
-            scheduled,
-            lambda: self.middleware.create_task(self.middleware.call('usage.start'))
-        )
-        self.logger.debug(f'Scheduled next run in {round(scheduled)} seconds')
-
+        # Preserve callers of this private method without scheduling vendor telemetry.
         return True
 
     async def submit_stats(self, data):
-        async with aiohttp.ClientSession(raise_for_status=True) as session:
-            await session.post(
-                USAGE_URL,
-                data=json.dumps(data, sort_keys=True),
-                headers={'Content-type': 'application/json'},
-                proxy=os.environ.get('http_proxy'),
-            )
+        # Legacy first-boot callers may still invoke this method during upgrades.
+        return None
 
     def get_gather_context(self):
         opts = {'extra': {
@@ -476,16 +425,3 @@ class UsageService(Service):
                 i for i in nspawn_containers if i.get('service') == 'systemd-nspawn'
             ])
         }
-
-
-async def setup(middleware):
-    now = utc_now()
-    event_loop = asyncio.get_event_loop()
-
-    await middleware.call('network.general.register_activity', 'usage', 'Anonymous usage statistics')
-    event_loop.call_at(
-        random.uniform(1, (
-            now.replace(hour=23, minute=59, second=59) - now
-        ).total_seconds()),
-        lambda: middleware.create_task(middleware.call('usage.start'))
-    )
