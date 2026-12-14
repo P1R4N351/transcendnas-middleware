@@ -1,3 +1,9 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+import json
+
 from pydantic import Secret
 import pytest
 
@@ -40,6 +46,24 @@ class SecretLongStringMethodArgs(BaseModel):
 
 def test_secret_long_string():
     assert accept_params(SecretLongStringMethodArgs, ["test"]) == ["test"]
+
+
+class NestedSecretResult(BaseModel):
+    password: Secret[str]
+    history: Secret[list[str]]
+    nested: list[Secret[str]]
+
+
+@pytest.mark.parametrize("expose_secrets,expected", [
+    (True, {"password": "password", "history": ["old"], "nested": ["inside"]}),
+    (False, {"password": "********", "history": "********", "nested": ["********"]}),
+])
+def test_secret_result_is_json_serializable(expose_secrets, expected):
+    result = NestedSecretResult(password="password", history=["old"], nested=["inside"]).model_dump(
+        context={"expose_secrets": expose_secrets},
+    )
+    assert result == expected
+    json.dumps(result)
 
 
 class LongStringDefaultMethodArgs(BaseModel):
