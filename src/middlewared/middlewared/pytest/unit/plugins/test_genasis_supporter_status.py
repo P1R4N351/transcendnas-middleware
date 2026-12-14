@@ -3,6 +3,9 @@
 # AI-NOTICE:Project=genasis
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
+import base64
+import hashlib
+import json
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, Mock
 
@@ -10,6 +13,16 @@ import pytest
 
 from middlewared.plugins import supporter
 from middlewared.plugins.system.info import SystemService
+
+
+def test_issuer_public_key_matches_published_jwk_thumbprint():
+    kid = 'uzzkcWu1knslMSREX4f-1YD4vY0z3cOu5y7W_ZLdecM'
+    key = supporter.ISSUER_PUBLIC_KEYS[kid]
+    x = base64.urlsafe_b64encode(key).rstrip(b'=').decode('ascii')
+    assert x == 'HGnvejdA6AxjlC5Ws7zxu1wq45KaIXebaec84w19eK0'
+    canonical_jwk = json.dumps({'crv': 'Ed25519', 'kty': 'OKP', 'x': x}, sort_keys=True, separators=(',', ':'))
+    thumbprint = base64.urlsafe_b64encode(hashlib.sha256(canonical_jwk.encode()).digest()).rstrip(b'=').decode()
+    assert thumbprint == kid
 
 
 @pytest.mark.asyncio

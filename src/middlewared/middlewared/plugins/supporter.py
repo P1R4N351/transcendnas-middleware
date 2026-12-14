@@ -15,9 +15,15 @@ from middlewared.utils.genasis_supporter import (
 )
 
 
-# Add issuer public keys only after the purchase and receipt issuer are qualified.
-# Private signing keys must never be installed on the appliance.
-ISSUER_PUBLIC_KEYS = {}
+# Public verification key for the dedicated TSI supporter issuer. The private
+# signing key remains outside the appliance. This keyring does not activate any
+# badge without a valid signed receipt imported by an administrator.
+# JWK x: HGnvejdA6AxjlC5Ws7zxu1wq45KaIXebaec84w19eK0
+ISSUER_PUBLIC_KEYS = {
+    'uzzkcWu1knslMSREX4f-1YD4vY0z3cOu5y7W_ZLdecM': bytes.fromhex(
+        '1c69ef7a3740e80c63942e56b3bcf1bb5c2ae3929a21779b69e73ce30d7d78ad'
+    ),
+}
 RECEIPTS_KEY = 'genasis:supporter_receipts'
 REVOCATIONS_KEY = 'genasis:supporter_revocations'
 
