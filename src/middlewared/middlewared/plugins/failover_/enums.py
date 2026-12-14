@@ -15,7 +15,7 @@ class DisabledReasonsEnum(StrEnum):
     MISMATCH_VERSIONS = 'The controllers run different software versions.'
     MISMATCH_NICS = 'The controllers have different network interfaces.'
     DISAGREE_VIP = 'The controllers disagree about virtual IP ownership.'
-    NO_LICENSE = 'The peer controller does not report an HA license.'
+    NO_LICENSE = 'The peer controller is not recognized as HA-capable.'
     NO_FAILOVER = 'Failover is disabled by the administrator.'
     NO_PONG = 'The peer controller is unreachable over the heartbeat link.'
     NO_VOLUME = 'No configured pool is available for failover.'
