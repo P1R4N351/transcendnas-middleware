@@ -22,6 +22,10 @@
 # IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 #
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-3-Clause
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 #####################################################################
 
 import asyncio
@@ -35,7 +39,7 @@ import shlex
 import tempfile
 
 from middlewared.common.attachment import LockableFSAttachmentDelegate
-from middlewared.plugins.rsync_.utils import get_host_key_file_contents_from_ssh_credentials
+from middlewared.plugins.rsync_.utils import get_host_key_file_contents_from_ssh_credentials, quote_extra_args
 from middlewared.schema import accepts, Bool, Cron, Dict, Str, Int, List, Patch, returns
 from middlewared.validators import Range
 from middlewared.service import (
@@ -567,18 +571,19 @@ class RsyncTaskService(TaskPathService, TaskStateMixin):
                 if rsync[name]:
                     line.append(flag)
             if rsync['extra']:
-                line.append(' '.join(rsync['extra']))
+                line.extend(quote_extra_args(rsync['extra']))
 
             if not rsync['ssh_credentials']:
                 # Do not use username if one is specified in host field
                 # See #5096 for more details
                 if '@' in rsync['remotehost']:
-                    remote = rsync['remotehost']
+                    remote_username, remote_host = rsync['remotehost'].rsplit('@', 1)
                 else:
-                    remote = f'"{rsync["user"]}"@{rsync["remotehost"]}'
+                    remote_username, remote_host = rsync['user'], rsync['remotehost']
 
             if rsync['mode'] == 'MODULE':
-                module_args = [path, f'rsync://{remote}/"{rsync["remotemodule"]}"']
+                remote = f'{shlex.quote(remote_username)}@{shlex.quote(remote_host)}'
+                module_args = [path, f'rsync://{remote}/{shlex.quote(rsync["remotemodule"])}']
                 if rsync['direction'] != 'PUSH':
                     module_args.reverse()
                 line += module_args
@@ -591,7 +596,8 @@ class RsyncTaskService(TaskPathService, TaskStateMixin):
                         'SSH_KEY_PAIR',
                     )
 
-                    remote = f'"{credentials["username"]}"@{credentials["host"]}'
+                    remote_username = credentials['username']
+                    remote_host = credentials['host']
                     port = credentials['port']
 
                     user = self.middleware.call_sync('user.get_user_obj', {'username': rsync['user']})
@@ -613,14 +619,13 @@ class RsyncTaskService(TaskPathService, TaskStateMixin):
                     port = rsync['remoteport']
                     extra_args = ''
 
-                remote_username, remote_host = remote.rsplit('@', 1)
                 if ':' in remote_host:
                     remote_host = f'[{remote_host}]'
-                remote = f'{remote_username}@{remote_host}'
+                remote = f'{shlex.quote(remote_username)}@{shlex.quote(remote_host)}'
 
                 line += [
                     '-e',
-                    f'"ssh -p {port} -o BatchMode=yes -o StrictHostKeyChecking=yes {extra_args}"'
+                    shlex.quote(f'ssh -p {port} -o BatchMode=yes -o StrictHostKeyChecking=yes {extra_args}')
                 ]
                 path_args = [path, f'{remote}:{shlex.quote(rsync["remotepath"])}']
                 if rsync['direction'] != 'PUSH':
