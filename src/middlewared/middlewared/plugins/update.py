@@ -119,10 +119,11 @@ class UpdateService(Service):
         for name, train in list(trains.items()):
             try:
                 result = compare_trains(current_train, name)
-            except Exception:
+            except ValueError:
                 self.logger.warning(
                     "Failed to compare trains %r and %r", current_train, name, exc_info=True
                 )
+                trains.pop(name)
                 continue
             else:
                 if result in BAD_UPGRADES:
@@ -164,10 +165,11 @@ class UpdateService(Service):
 
             try:
                 result = compare_trains(trains['current'], train)
-            except Exception:
+            except ValueError as e:
                 self.logger.warning(
                     "Failed to compare trains %r and %r", trains['current'], train, exc_info=True
                 )
+                raise CallError('Invalid train name.', errno.EINVAL) from e
             else:
                 if result in BAD_UPGRADES:
                     raise CallError(BAD_UPGRADES[result])
