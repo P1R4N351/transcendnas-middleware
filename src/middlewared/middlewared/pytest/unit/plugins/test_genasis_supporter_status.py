@@ -3,13 +3,75 @@
 # AI-NOTICE:Project=genasis
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
+import base64
+import json
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from middlewared.plugins import supporter
 from middlewared.plugins.system.info import SystemService
+from middlewared.utils import genasis_supporter
+
+
+def _token(key, product, typ, receipt_id, payment_ref, issued_at, **claims):
+    def encode(value):
+        return base64.urlsafe_b64encode(json.dumps(value, separators=(',', ':')).encode()).rstrip(b'=').decode()
+
+    header = encode({'alg': 'EdDSA', 'kid': 'test', 'typ': typ})
+    payload = encode({'iss': 'transcendspectrum.com', 'product': product,
+                      'receipt_id': receipt_id, 'payment_ref': payment_ref, 'iat': issued_at, **claims})
+    message = f'{header}.{payload}'
+    signature = base64.urlsafe_b64encode(key.sign(message.encode())).rstrip(b'=').decode()
+    return f'{message}.{signature}'
+
+
+@pytest.mark.asyncio
+async def test_gold_revocation_survives_clock_rollback_restart_and_restore_with_white(monkeypatch):
+    assert supporter.SupporterService.Config.cli_private is True
+    key = Ed25519PrivateKey.generate()
+    monkeypatch.setattr(supporter, 'ISSUER_PUBLIC_KEYS', {'test': key.public_key().public_bytes_raw()})
+    at_import = 1797280000
+    monkeypatch.setattr(genasis_supporter.time, 'time', lambda: at_import)
+    gold_id, gold_payment = 'planet_receipt_1234567890123456', 'planet_payment_1234567890123456'
+    white_id, white_payment = 'white_receipt_1234567890123456', 'white_payment_1234567890123456'
+    gold = _token(key, 'genasis-planet-forbidden', 'genasis-planet-forbidden+jws',
+                  gold_id, gold_payment, at_import - 7200)
+    white = _token(key, 'genasis-supporter', 'genasis-supporter+jws',
+                   white_id, white_payment, at_import - 7200)
+    revoked_gold = _token(key, 'genasis-planet-forbidden', 'genasis-planet-forbidden-revocation+jws',
+                          gold_id, gold_payment, at_import, revoked_at=at_import - 60)
+    state = {}
+
+    async def call(method, name, value=None):
+        if method == 'keyvalue.get':
+            return state.get(name, value)
+        if method == 'keyvalue.set':
+            state[name] = value
+            return True
+        raise AssertionError(method)
+
+    def new_service():
+        service = object.__new__(supporter.SupporterService)
+        service.middleware = Mock(call=call)
+        service.logger = Mock()
+        return service
+
+    service = new_service()
+    assert await service.import_receipts([gold, white]) == {
+        'badges': [{'kind': 'contributor'}, {'kind': 'supporter'}],
+    }
+    assert await service.import_revocations([revoked_gold]) == {'badges': [{'kind': 'supporter'}]}
+    restored = json.loads(json.dumps(state))
+    monkeypatch.setattr(genasis_supporter.time, 'time', lambda: at_import - 3600)
+    assert await new_service().status() == {'badges': [{'kind': 'supporter'}]}  # service restart
+    state.clear()
+    state.update(restored)
+    assert await new_service().status() == {'badges': [{'kind': 'supporter'}]}  # restored keyvalue data
+    with pytest.raises(Exception, match='revoked'):
+        await new_service().import_receipts([gold])
 
 
 @pytest.mark.asyncio
