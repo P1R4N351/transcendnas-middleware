@@ -2,6 +2,9 @@
 # Description: smart netdata python.d module
 # Author: ilyam8, vorph1
 # SPDX-License-Identifier: GPL-3.0-or-later
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=GPL-3.0-or-later
+# AI-NOTICE:Project=genasis
 import contextlib
 import os
 import re
@@ -334,14 +337,14 @@ class Service(SimpleService):
 
     def cleanup(self):
         current_time = time()
-        for disk in filter(lambda d: d.log_file, self.disks[:]):
-            if any(
-                [
-                    not disk.alive,
-                    not disk.log_file.is_active(current_time, self.age),
-                ]
-            ):
-                self.disks.remove(disk.raw_name)
+        current_nvme = set(get_nvme_disks())
+        for disk in self.disks[:]:
+            if disk.log_file:
+                stale = not disk.alive or not disk.log_file.is_active(current_time, self.age)
+            else:
+                stale = not disk.alive or (disk.raw_name, disk.hwmon_path) not in current_nvme
+            if stale:
+                self.disks.remove(disk)
                 self.remove_disk_from_charts(disk)
 
     def scan(self):
@@ -357,7 +360,8 @@ class Service(SimpleService):
                 self.disks.append(disk)
 
         for nvme_name, nvme_path in get_nvme_disks():
-            self.disks.append(NVMEDisk(nvme_name, nvme_path))
+            if nvme_name not in self.disks:
+                self.disks.append(NVMEDisk(nvme_name, nvme_path))
         return len(self.disks)
 
     def create_disk_from_file(self, path, current_time):
@@ -420,5 +424,5 @@ class Service(SimpleService):
             return
 
         chart_name = self.get_chart_name(disk)
-        if not disk.name or chart_name not in self.charts:
+        if disk.name and chart_name in self.charts:
             self.charts[chart_name].del_dimension(disk.name)

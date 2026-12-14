@@ -145,12 +145,14 @@ class AuditBackendService(Service, FilterMixin, SchemaMixin):
         out = []
         for row in results:
             entry = {}
-            for column in table.c:
+            for index, column in enumerate(table.c):
                 column_name = str(column.name)
                 if select and column_name not in select:
                     continue
 
-                entry[column_name] = row[column]
+                # The query selects every table column in this order. SQLAlchemy
+                # rows also support integer indexes when returned as plain tuples.
+                entry[column_name] = row[index]
 
             out.append(entry)
 
