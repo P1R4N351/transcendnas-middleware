@@ -1,6 +1,7 @@
 # AI-NOTICE:Schema-Version=0.1
 # AI-NOTICE:License=BSD-2-Clause
 # AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 async def initialize_kmip_keys(middleware):
     if (await middleware.call('kmip.config'))['enabled']:

@@ -1,6 +1,7 @@
 # AI-NOTICE:Schema-Version=0.1
 # AI-NOTICE:License=BSD-2-Clause
 # AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 import datetime
 import os
