@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
 import os
 import pytest
 import secrets
@@ -5,6 +8,7 @@ import string
 import subprocess
 
 from dataclasses import asdict
+from struct import unpack
 from middlewared.plugins.smb_ import util_passdb
 from middlewared.plugins.smb_.util_account_policy import (
     SMBAccountPolicy, sync_account_policy, get_account_policy
@@ -251,6 +255,23 @@ def test__validate_pass_last_set():
         check_password_set_timestamp()
     finally:
         util_passdb.delete_passdb_entry(entry.username, entry.user_rid)
+
+
+def test__passdb_timestamp_after_2038(pdb_user):
+    """Samba's V4 SAMU record keeps timestamps as unsigned 32-bit values."""
+    future = 2208988800  # 2040-01-01 UTC
+    assert util_passdb.PASSDB_TIME_T_MAX == 0x7FFFFFFF
+    entry = util_passdb.PDBEntry(**(asdict(pdb_user) | {
+        'times': util_passdb.PDBTimes(**(asdict(pdb_user.times) | {'pass_last_set': future}))
+    }))
+
+    encoded = util_passdb._pack_pdb_entry(entry)
+    assert unpack('<I', encoded[16:20])[0] == future
+    assert util_passdb._unpack_pdb_bytes(encoded) == entry
+
+    user = SAMPLE_USER | {'last_password_change': future}
+    generated = util_passdb.user_entry_to_passdb_entry(PDB_DOMAIN, user)
+    assert unpack('<I', util_passdb._pack_pdb_entry(generated)[16:20])[0] == future
 
 
 @pytest.mark.parametrize('policy_item', SMBAccountPolicy)
