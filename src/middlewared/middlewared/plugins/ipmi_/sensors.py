@@ -41,7 +41,9 @@ class IpmiSensorsService(Service):
             return rv, reread
 
         product = self.middleware.call_sync('system.dmidecode_info').get('system-product-name') or ''
-        mseries = product.startswith('TRUENAS-M')
+        # The Mini family also starts with TRUENAS-M but has no HA peer
+        # contending for the PSU's PMBus sensor.
+        mseries = product.startswith('TRUENAS-M') and not product.startswith('TRUENAS-MINI')
         for line in filter(lambda x: x, get_sensors_data()):
             if (values := line.split(',')) and len(values) == 13:
                 sensor = {
