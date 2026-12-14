@@ -1,7 +1,6 @@
 # AI-NOTICE:Schema-Version=0.1
-# AI-NOTICE:License=LGPL-3.0-only
-# AI-NOTICE:Project=truenas-middleware
-# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
 from middlewared.plugins.service_.services.base import SimpleService, systemd_unit
 from middlewared.plugins.service_.services.base_interface import ServiceInterface
 from middlewared.plugins.service_.services.base_state import ServiceState
@@ -26,14 +25,10 @@ class KmipService(PseudoServiceBase):
     name = "kmip"
 
     async def start(self):
-        await self.middleware.call("service.start", "ssl")
-        await self.middleware.call("etc.generate", "kmip")
+        return False
 
     async def get_state(self):
-        return ServiceState(
-            (await self.middleware.call('kmip.config'))['enabled'],
-            [],
-        )
+        return ServiceState(False, [])
 
 
 class LoaderService(PseudoServiceBase):
@@ -197,33 +192,3 @@ class UserService(PseudoServiceBase):
 
     async def reload(self):
         pass
-
-
-class NVMETargetService(PseudoServiceBase):
-    name = "nvmet"
-    systemd_unit = NotImplemented
-
-    etc = ["nvmet"]
-    reloadable = True
-
-    async def start(self):
-        await self.middleware.call('nvmet.global.start')
-
-    async def stop(self):
-        await self.middleware.call('nvmet.global.stop')
-
-    async def reload(self):
-        # etc.generate is called before we get here
-        pass
-
-    async def become_active(self):
-        if await self.middleware.call('nvmet.global.running'):
-            await self.middleware.call('etc.generate', self.name)
-        else:
-            await self.middleware.call('nvmet.global.start')
-
-    async def get_state(self):
-        return ServiceState(
-            (await self.middleware.call('nvmet.global.running')),
-            [],
-        )

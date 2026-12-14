@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
 import collections
 import contextlib
 import errno
@@ -263,17 +266,11 @@ class PoolDatasetService(Service):
     @accepts(Ref('query-filters'))
     def query_encrypted_roots_keys(self, filters):
         # We query database first - if we are able to find an encryption key, we assume it's the correct one.
-        # If we are unable to find the key in database, we see if we have it in memory with the KMIP server, if not,
-        # there are 2 ways this can go, we don't retrieve the key or the user can sync KMIP keys and we will have it
-        # with the KMIP service again through which we can retrieve them
         datasets = filter_list(self.middleware.call_sync('datastore.query', DATASET_DATABASE_MODEL_NAME), filters)
-        zfs_keys = self.middleware.call_sync('kmip.retrieve_zfs_keys')
         keys = {}
         for ds in datasets:
             if ds['encryption_key']:
                 keys[ds['name']] = ds['encryption_key']
-            elif ds['name'] in zfs_keys:
-                keys[ds['name']] = zfs_keys[ds['name']]
         return keys
 
     @private

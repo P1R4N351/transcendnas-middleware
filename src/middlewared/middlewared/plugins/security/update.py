@@ -320,7 +320,7 @@ class SystemSecurityService(ConfigService):
         Change the FIPS, STIG compatibility, and local account policies.
         """
         is_ha = await self.middleware.call('failover.licensed')
-        reasons = await self.middleware.call('failover.disabled.reasons')
+        reasons = await self.middleware.call('failover.disabled.reasons') if is_ha else []
         fips_toggled = False
         reboot_reason = None
 

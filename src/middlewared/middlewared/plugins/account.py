@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
 import errno
 import glob
 import json
@@ -1351,7 +1354,6 @@ class UserService(CRUDService):
 
         await run('truenas-set-authentication-method.py', check=True, encoding='utf-8', errors='ignore',
                   input=json.dumps({'username': username, 'password': password}))
-        await self.middleware.call('failover.datastore.force_send')
         await self.middleware.call('etc.generate', 'user')
 
     @private
