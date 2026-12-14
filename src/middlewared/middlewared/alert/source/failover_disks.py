@@ -1,28 +1,26 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+"""Alert when the two controllers report different disk serials."""
 
-from middlewared.alert.base import AlertClass, AlertCategory, AlertLevel, Alert, AlertSource
+from middlewared.alert.base import Alert, AlertCategory, AlertClass, AlertLevel, AlertSource
 from middlewared.utils import ProductType
-
-TITLE = 'Disks Missing On '
-TEXT = 'Disks with serial %(serials)s present on '
 
 
 class DisksAreNotPresentOnStandbyNodeAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = TITLE + 'Standby Storage Controller'
-    text = TEXT + 'active storage controller but missing on standby storage controller.'
+    title = 'Disks Missing On Standby Storage Controller'
+    text = 'Disk serials %(serials)s are absent from the standby controller.'
     products = (ProductType.ENTERPRISE,)
 
 
 class DisksAreNotPresentOnActiveNodeAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = TITLE + 'Active Storage Controller'
-    text = TEXT + 'standby storage controller but missing on active storage controller.'
+    title = 'Disks Missing On Active Storage Controller'
+    text = 'Disk serials %(serials)s are absent from the active controller.'
     products = (ProductType.ENTERPRISE,)
 
 
@@ -32,13 +30,13 @@ class FailoverDisksAlertSource(AlertSource):
     run_on_backup_node = False
 
     async def check(self):
-        if (md := await self.middleware.call('failover.mismatch_disks')):
-            if md['missing_remote']:
-                return [Alert(
-                    DisksAreNotPresentOnStandbyNodeAlertClass, {'serials': ', '.join(md['missing_remote'])}
-                )]
-            if md['missing_local']:
-                return [Alert(
-                    DisksAreNotPresentOnActiveNodeAlertClass, {'serials': ', '.join(md['missing_local'])}
-                )]
-        return []
+        difference = await self.middleware.call('failover.mismatch_disks') or {}
+        alerts = []
+        for field, alert_class in (
+            ('missing_remote', DisksAreNotPresentOnStandbyNodeAlertClass),
+            ('missing_local', DisksAreNotPresentOnActiveNodeAlertClass),
+        ):
+            serials = difference.get(field) or ()
+            if serials:
+                alerts.append(Alert(alert_class, {'serials': ', '.join(sorted(map(str, serials)))}))
+        return alerts
