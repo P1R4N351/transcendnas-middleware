@@ -17,6 +17,7 @@ __all__ = [
     'DockerNvidiaPresentArgs', 'DockerNvidiaPresentResult', 'DockerBackupArgs', 'DockerBackupResult',
     'DockerListBackupArgs', 'DockerListBackupResult', 'DockerRestoreBackupArgs', 'DockerRestoreBackupResult',
     'DockerDeleteBackupArgs', 'DockerDeleteBackupResult',
+    'DockerBackupToPoolArgs', 'DockerBackupToPoolResult',
 ]
 
 
@@ -56,6 +57,7 @@ class DockerEntry(BaseModel):
 class DockerUpdateArgs(DockerEntry, metaclass=ForUpdateMetaclass):
     id: Excluded = excluded_field()
     dataset: Excluded = excluded_field()
+    migrate_applications: bool = False
     address_pools: list[AddressPool]
     cidr_v6: IPvAnyInterface
     secure_registry_mirrors: list[HttpUrl]
@@ -89,7 +91,10 @@ class DockerStatusArgs(BaseModel):
 
 class StatusResult(BaseModel):
     description: str
-    status: Literal['PENDING', 'RUNNING', 'STOPPED', 'INITIALIZING', 'STOPPING', 'UNCONFIGURED', 'FAILED']
+    status: Literal[
+        'PENDING', 'RUNNING', 'STOPPED', 'INITIALIZING', 'STOPPING', 'UNCONFIGURED', 'FAILED',
+        'MIGRATING', 'MIGRATION_FAILED',
+    ]
 
 
 class DockerStatusResult(BaseModel):
@@ -151,4 +156,12 @@ class DockerDeleteBackupArgs(BaseModel):
 
 
 class DockerDeleteBackupResult(BaseModel):
+    result: None
+
+
+class DockerBackupToPoolArgs(BaseModel):
+    target_pool: NonEmptyString
+
+
+class DockerBackupToPoolResult(BaseModel):
     result: None

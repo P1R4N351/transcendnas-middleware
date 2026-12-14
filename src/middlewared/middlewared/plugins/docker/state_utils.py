@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import dataclasses
 import collections
 import enum
@@ -59,6 +63,8 @@ class Status(enum.Enum):
     STOPPED = 'STOPPED'
     UNCONFIGURED = 'UNCONFIGURED'
     FAILED = 'FAILED'
+    MIGRATING = 'MIGRATING'
+    MIGRATION_FAILED = 'MIGRATION_FAILED'
 
 
 STATUS_DESCRIPTIONS = {
@@ -69,6 +75,8 @@ STATUS_DESCRIPTIONS = {
     Status.STOPPED: 'Application(s) have been stopped',
     Status.UNCONFIGURED: 'Application(s) are not configured',
     Status.FAILED: 'Application(s) have failed to start',
+    Status.MIGRATING: 'Application data is moving to another pool',
+    Status.MIGRATION_FAILED: 'Application data move failed',
 }
 
 

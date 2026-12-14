@@ -1,0 +1,90 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+"""Copy Apps data to another pool without changing the active pool."""
+
+from middlewared.api import api_method
+from middlewared.api.current import DockerBackupToPoolArgs, DockerBackupToPoolResult
+from middlewared.service import CallError, job, Service, ValidationErrors
+
+from .utils import applications_ds_name
+
+
+class DockerService(Service):
+    class Config:
+        cli_namespace = 'app.docker'
+
+    @api_method(
+        DockerBackupToPoolArgs, DockerBackupToPoolResult,
+        audit='Docker: Backup to pool',
+        audit_extended=lambda target_pool: target_pool,
+        roles=['DOCKER_WRITE'],
+    )
+    @job(lock='docker_backup_to_pool')
+    async def backup_to_pool(self, job, target_pool):
+        """Copy the current Apps dataset to an unused target pool dataset."""
+        config = await self.middleware.call('docker.config')
+        source_pool = config['pool']
+        errors = ValidationErrors()
+        if not source_pool:
+            errors.add('target_pool', 'Apps has no configured source pool')
+        elif target_pool == source_pool:
+            errors.add('target_pool', 'Target pool must differ from the active Apps pool')
+        if '/' in target_pool:
+            errors.add('target_pool', 'Target must be a pool, not a dataset')
+
+        target_roots = await self.middleware.call('pool.dataset.query', [['id', '=', target_pool]], {
+            'extra': {'retrieve_children': False, 'retrieve_properties': False},
+        })
+        if not target_roots:
+            errors.add('target_pool', 'Target pool is not imported')
+        elif target_roots[0]['encrypted']:
+            errors.add('target_pool', 'Encrypted target pools are not supported by this copy operation')
+
+        target_dataset = applications_ds_name(target_pool)
+        if await self.middleware.call('zfs.dataset.query', [['id', '=', target_dataset]], {
+            'extra': {'retrieve_children': False, 'retrieve_properties': False},
+        }):
+            errors.add('target_pool', f'{target_dataset!r} already exists')
+        errors.check()
+
+        source_dataset = applications_ds_name(source_pool)
+        schema = f'genasis-apps-copy-{target_pool}-%Y-%m-%d_%H-%M-%S'
+        service = await self.middleware.call('service.query', [['service', '=', 'docker']], {'get': True})
+        was_running = service['state'] == 'RUNNING'
+        job.set_progress(10, 'Taking a consistent Apps snapshot')
+        if was_running:
+            await self.middleware.call('service.stop', 'docker')
+        try:
+            snapshot = await self.middleware.call('zfs.snapshot.create', {
+                'dataset': source_dataset,
+                'naming_schema': schema,
+                'recursive': True,
+            })
+        finally:
+            if was_running:
+                await self.middleware.call('service.start', 'docker')
+
+        job.set_progress(45, 'Copying Apps dataset to target pool')
+        replication = await self.middleware.call('replication.run_onetime', {
+            'direction': 'PUSH',
+            'transport': 'LOCAL',
+            'source_datasets': [source_dataset],
+            'target_dataset': target_dataset,
+            'recursive': True,
+            'also_include_naming_schema': [schema],
+            'retention_policy': 'SOURCE',
+            'replicate': True,
+            'readonly': 'IGNORE',
+            'exclude_mountpoint_property': False,
+            'only_from_scratch': True,
+            'mount': False,
+        })
+        await replication.wait()
+        if replication.error:
+            raise CallError(
+                f'Apps pool copy failed; source remains active and snapshot {snapshot["id"]!r} is retained: '
+                f'{replication.error}'
+            )
+        job.set_progress(100, 'Apps dataset copied; active pool unchanged')

@@ -66,6 +66,7 @@ class DockerService(ConfigService):
         """
         old_config = await self.config()
         old_config.pop('dataset')
+        migrate_apps = data.pop('migrate_applications', False)
         config = old_config.copy()
         config.update(data)
         config['cidr_v6'] = str(config['cidr_v6'])
@@ -105,7 +106,56 @@ class DockerService(ConfigService):
                             f'docker_update.{registry_type}.{index}',
                             f'Registry mirror {url} cannot be in both secure and insecure lists.'
                         )
+
+        if migrate_apps:
+            if not old_config['pool'] or not config['pool'] or config['pool'] == old_config['pool']:
+                verrors.add('docker_update.migrate_applications', 'Select a different destination pool')
+            else:
+                changed_settings = [
+                    key for key in config if key != 'pool' and config[key] != old_config[key]
+                ]
+                if changed_settings:
+                    verrors.add('docker_update.migrate_applications',
+                                'Change other Apps settings after moving the Apps pool')
+                source_dataset = applications_ds_name(old_config['pool'])
+                target_dataset = applications_ds_name(config['pool'])
+                for dataset, description, should_exist in (
+                    (source_dataset, 'Source Apps dataset', True),
+                    (target_dataset, 'Destination Apps dataset', False),
+                ):
+                    exists = bool(await self.middleware.call('zfs.dataset.query', [['id', '=', dataset]], {
+                        'extra': {'retrieve_children': False, 'retrieve_properties': False},
+                    }))
+                    if exists != should_exist:
+                        verrors.add('docker_update.migrate_applications',
+                                    f'{description} {dataset!r} must {"exist" if should_exist else "not exist"}')
+                target_roots = await self.middleware.call('pool.dataset.query', [['id', '=', config['pool']]], {
+                    'extra': {'retrieve_children': False, 'retrieve_properties': False},
+                })
+                if not target_roots:
+                    verrors.add('docker_update.migrate_applications',
+                                'Destination pool must be imported')
+                else:
+                    target_root = await self.middleware.call('pool.dataset.get_instance_quick', config['pool'], {
+                        'encryption': True,
+                    })
+                    if target_root['locked'] or (
+                        target_root.get('key_format') or {}
+                    ).get('value') == 'PASSPHRASE':
+                        verrors.add('docker_update.migrate_applications',
+                                    'Destination pool must be unlocked and cannot use passphrase encryption')
+                source_roots = await self.middleware.call('pool.dataset.query', [['id', '=', source_dataset]], {
+                    'extra': {'retrieve_children': False, 'retrieve_properties': False},
+                })
+                if source_roots and source_roots[0]['encrypted']:
+                    verrors.add('docker_update.migrate_applications',
+                                'Encrypted source Apps datasets are not supported')
         verrors.check()
+
+        if migrate_apps:
+            await self.middleware.call('docker.migrate_ix_apps_dataset', job, config, old_config)
+            job.set_progress(100, 'Application data moved to the selected pool')
+            return await self.config()
 
         if old_config != config:
             address_pools_changed = any(config[k] != old_config[k] for k in ('address_pools', 'cidr_v6'))

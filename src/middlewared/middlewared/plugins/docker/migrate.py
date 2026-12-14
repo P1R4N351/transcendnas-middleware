@@ -1,0 +1,108 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+"""Move an Apps dataset between pools while retaining the source for recovery."""
+
+from datetime import datetime
+
+from middlewared.service import CallError, private, Service
+
+from .state_utils import DatasetDefaults, Status
+from .utils import applications_ds_name, BACKUP_NAME_PREFIX
+
+
+class DockerService(Service):
+    @private
+    async def migrate_ix_apps_dataset(self, job, config, old_config):
+        source_dataset = applications_ds_name(old_config['pool'])
+        target_dataset = applications_ds_name(config['pool'])
+        stamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+        backup_name = f'pool-migrate-{config["pool"]}-{stamp}'
+        backup_schema = f'{BACKUP_NAME_PREFIX}pool-migrate-{config["pool"]}-%Y-%m-%d_%H-%M-%S'
+        migration_schema = f'genasis-apps-migrate-{config["pool"]}-%Y-%m-%d_%H-%M-%S'
+
+        job.set_progress(25, 'Recording current Apps state')
+        backup = await self.middleware.call('docker.backup', backup_name)
+        await backup.wait()
+        if backup.error:
+            raise CallError(f'Could not record Apps state: {backup.error}')
+
+        switched = False
+        stopped = False
+        try:
+            job.set_progress(35, 'Stopping Apps for a consistent move')
+            await self.middleware.call('service.stop', 'docker')
+            stopped = True
+            await self.middleware.call('docker.state.set_status', Status.MIGRATING.value)
+            old_mount_job = await self.middleware.call('docker.fs_manage.umount')
+            if old_mount_job:
+                await old_mount_job.wait()
+                if old_mount_job.error:
+                    raise CallError(f'Could not unmount source Apps dataset: {old_mount_job.error}')
+
+            job.set_progress(45, 'Copying Apps data to the selected pool')
+            await self.middleware.call('zfs.dataset.create', {
+                'name': target_dataset,
+                'type': 'FILESYSTEM',
+                'properties': DatasetDefaults.create_time_props('ix-apps'),
+            })
+            snapshot = await self.middleware.call('zfs.snapshot.create', {
+                'dataset': source_dataset,
+                'naming_schema': migration_schema,
+                'recursive': True,
+            })
+            replication = await self.middleware.call('replication.run_onetime', {
+                'direction': 'PUSH',
+                'transport': 'LOCAL',
+                'source_datasets': [source_dataset],
+                'target_dataset': target_dataset,
+                'recursive': True,
+                'also_include_naming_schema': [backup_schema, migration_schema],
+                'retention_policy': 'SOURCE',
+                'replicate': True,
+                'readonly': 'IGNORE',
+                'exclude_mountpoint_property': False,
+            })
+            await replication.wait()
+            if replication.error:
+                raise CallError(f'Apps copy failed at snapshot {snapshot["id"]}: {replication.error}')
+
+            job.set_progress(70, 'Restoring Apps on the selected pool')
+            await self.middleware.call('datastore.update', 'services.docker', old_config['id'], config)
+            switched = True
+            restore = await self.middleware.call('docker.restore_backup', backup_name)
+            await restore.wait()
+            if restore.error:
+                raise CallError(f'Apps restore failed: {restore.error}')
+        except Exception as error:
+            if switched:
+                # Restore may have started Docker or mounted the destination before
+                # failing. Stop it and release that mount while the destination is
+                # still the configured pool, then return to the original pool.
+                try:
+                    await self.middleware.call('service.stop', 'docker')
+                    target_mount_job = await self.middleware.call('docker.fs_manage.umount')
+                    if target_mount_job:
+                        await target_mount_job.wait()
+                        if target_mount_job.error:
+                            raise CallError(f'Could not unmount destination Apps dataset: {target_mount_job.error}')
+                except Exception as recovery_error:
+                    await self.middleware.call('docker.state.set_status', Status.MIGRATION_FAILED.value)
+                    raise CallError(
+                        f'Apps move failed: {error}; destination could not be released: {recovery_error}. '
+                        f'The original pool {old_config["pool"]!r} and backup {backup_name!r} remain.'
+                    ) from error
+                await self.middleware.call('datastore.update', 'services.docker', old_config['id'], old_config)
+            if stopped:
+                try:
+                    await self.middleware.call('docker.setup.status_change')
+                except Exception as recovery_error:
+                    await self.middleware.call('docker.state.set_status', Status.MIGRATION_FAILED.value)
+                    raise CallError(
+                        f'Apps move failed: {error}; source recovery also failed: {recovery_error}. '
+                        f'The original pool {old_config["pool"]!r} and backup {backup_name!r} remain.'
+                    ) from error
+            raise
+
+        job.set_progress(95, 'Apps data moved; original pool and backup retained for recovery')
