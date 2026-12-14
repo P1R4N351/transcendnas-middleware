@@ -132,9 +132,18 @@ class DockerService(ConfigService):
                 target_roots = await self.middleware.call('pool.dataset.query', [['id', '=', config['pool']]], {
                     'extra': {'retrieve_children': False, 'retrieve_properties': False},
                 })
-                if not target_roots or target_roots[0]['encrypted']:
+                if not target_roots:
                     verrors.add('docker_update.migrate_applications',
-                                'Destination pool must be imported and unencrypted')
+                                'Destination pool must be imported')
+                else:
+                    target_root = await self.middleware.call('pool.dataset.get_instance_quick', config['pool'], {
+                        'encryption': True,
+                    })
+                    if target_root['locked'] or (
+                        target_root.get('key_format') or {}
+                    ).get('value') == 'PASSPHRASE':
+                        verrors.add('docker_update.migrate_applications',
+                                    'Destination pool must be unlocked and cannot use passphrase encryption')
                 source_roots = await self.middleware.call('pool.dataset.query', [['id', '=', source_dataset]], {
                     'extra': {'retrieve_children': False, 'retrieve_properties': False},
                 })
