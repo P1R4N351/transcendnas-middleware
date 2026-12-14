@@ -10,6 +10,8 @@ from middlewared.service import CallError, job, Service, ValidationErrors
 
 from .utils import applications_ds_name
 
+BACKUP_SOURCE_PROPERTY = 'org.genasis:apps-backup-source'
+
 
 class DockerService(Service):
     class Config:
@@ -23,7 +25,7 @@ class DockerService(Service):
     )
     @job(lock='docker_backup_to_pool')
     async def backup_to_pool(self, job, target_pool):
-        """Copy the current Apps dataset to an unused target pool dataset."""
+        """Copy Apps to another pool, incrementally refreshing a prior copy."""
         config = await self.middleware.call('docker.config')
         source_pool = config['pool']
         errors = ValidationErrors()
@@ -43,10 +45,11 @@ class DockerService(Service):
             errors.add('target_pool', 'Encrypted target pools are not supported by this copy operation')
 
         target_dataset = applications_ds_name(target_pool)
-        if await self.middleware.call('zfs.dataset.query', [['id', '=', target_dataset]], {
-            'extra': {'retrieve_children': False, 'retrieve_properties': False},
-        }):
-            errors.add('target_pool', f'{target_dataset!r} already exists')
+        existing_target = await self.middleware.call('zfs.dataset.query', [['id', '=', target_dataset]], {
+            'extra': {'retrieve_children': False, 'properties': [], 'user_properties': True},
+        })
+        if existing_target and existing_target[0]['properties'].get(BACKUP_SOURCE_PROPERTY, {}).get('value') != source_pool:
+            errors.add('target_pool', f'{target_dataset!r} is not an Apps backup from {source_pool!r}')
         errors.check()
 
         source_dataset = applications_ds_name(source_pool)
@@ -78,7 +81,7 @@ class DockerService(Service):
             'replicate': True,
             'readonly': 'IGNORE',
             'exclude_mountpoint_property': False,
-            'only_from_scratch': True,
+            'only_from_scratch': not bool(existing_target),
             'mount': False,
         })
         await replication.wait()
@@ -87,4 +90,7 @@ class DockerService(Service):
                 f'Apps pool copy failed; source remains active and snapshot {snapshot["id"]!r} is retained: '
                 f'{replication.error}'
             )
+        await self.middleware.call('zfs.dataset.update', target_dataset, {
+            'properties': {BACKUP_SOURCE_PROPERTY: {'value': source_pool}},
+        })
         job.set_progress(100, 'Apps dataset copied; active pool unchanged')
