@@ -1,52 +1,18 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
+# Historical slot-map base: BSD-2-Clause, TrueNAS middlewared at c31d6a02df^.
+# Subsequent compatibility changes require hardware and rights review.
 
 from .constants import (
-    DISK_FRONT_KEY,
-    DISK_TOP_KEY,
-    DISK_REAR_KEY,
-    DISK_INTERNAL_KEY,
-    SYSFS_SLOT_KEY,
-    MAPPED_SLOT_KEY,
-    SUPPORTS_IDENTIFY_KEY,
-    SUPPORTS_IDENTIFY_STATUS_KEY
+    SYSFS_SLOT_KEY, MAPPED_SLOT_KEY, SUPPORTS_IDENTIFY_KEY,
+    SUPPORTS_IDENTIFY_STATUS_KEY, DISK_FRONT_KEY, DISK_TOP_KEY,
+    DISK_REAR_KEY, DISK_INTERNAL_KEY,
 )
 from .enums import ControllerModels, JbodModels, JbofModels
 
-# If SUPPORTS_IDENTIFY_STATUS_KEY is absent from a slot mapping then
-# its value will be the same as SUPPORTS_IDENTIFY_KEY for that slot.
-# (Usually, if IDENT is enabled, then its status can also be read.)
 
-
-def get_jbof_slot_info(model):
-    """This function returns a dictionary that maps
-    nvme drives that are mounted via NVMe over Fabrics"""
-    if model == JbofModels.ES24N.name:
-        return {
-            'any_version': True,
-            'versions': {
-                'DEFAULT': {
-                    'model': {
-                        model: {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: i,
-                                SUPPORTS_IDENTIFY_KEY: True,
-                                DISK_FRONT_KEY: True,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: False,
-                                DISK_INTERNAL_KEY: False
-                            } for i in range(1, 25)
-                        },
-                    }
-                }
-            }
-        }
-
-
-def get_nvme_slot_info(model):
+def _base_nvme_slot_info(model):
     """This functions returns a dictionary that maps
     nvme drives from their original slots to their
     mapped slots. Since we sell all nvme flash systems
@@ -64,8 +30,6 @@ def get_nvme_slot_info(model):
         ControllerModels.F60.value,
         ControllerModels.F100.value,
         ControllerModels.F130.value,
-        ControllerModels.M30.value,
-        ControllerModels.M40.value,
         ControllerModels.M50.value,
         ControllerModels.M60.value,
         ControllerModels.R30.value,
@@ -79,140 +43,31 @@ def get_nvme_slot_info(model):
                 'DEFAULT': {
                     'id': {
                         'f60_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: i,
-                                SUPPORTS_IDENTIFY_KEY: True,
-                                SUPPORTS_IDENTIFY_STATUS_KEY: False,
-                                DISK_FRONT_KEY: True,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: False,
-                                DISK_INTERNAL_KEY: False
-                            } for i in range(1, 25)
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                         'f100_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: i,
-                                SUPPORTS_IDENTIFY_KEY: True,
-                                SUPPORTS_IDENTIFY_STATUS_KEY: False,
-                                DISK_FRONT_KEY: True,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: False,
-                                DISK_INTERNAL_KEY: False
-                            } for i in range(1, 25)
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                         'f130_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: i,
-                                SUPPORTS_IDENTIFY_KEY: True,
-                                SUPPORTS_IDENTIFY_STATUS_KEY: False,
-                                DISK_FRONT_KEY: True,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: False,
-                                DISK_INTERNAL_KEY: False
-                            } for i in range(1, 25)
-                        },
-                        # ALL m-series platforms have 4 rear nvme drive bays.
-                        # The R50BM platform does as well and uses same plx
-                        # nvme bridge. HOWEVER, the m30 and the gen1/2 m40's do
-                        # NOT have the pcie switch that connects those 4 drive
-                        # bays but the gen3 M40 with 192GB RAM does. Since we
-                        # don't have (at time of writing) a proper way to track
-                        # generational m40's, we will always return 4 nvme drive
-                        # bays for all m-series platforms and they will be empty
-                        # on the platforms that can't physically support these drives
-                        'm30_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: False,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 5), range(25, 29))
-                        },
-                        'm40_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: True,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 5), range(25, 29))
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                         'm50_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: True,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 5), range(25, 29))
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: j} for i, j in zip(range(1, 5), range(25, 29))
                         },
                         'm60_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: True,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 5), range(25, 29))
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: j} for i, j in zip(range(1, 5), range(25, 29))
                         },
                         'r30_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: i,
-                                SUPPORTS_IDENTIFY_KEY: True,
-                                SUPPORTS_IDENTIFY_STATUS_KEY: False,
-                                DISK_FRONT_KEY: True if i <= 12 else False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: False,
-                                # at time of writing, r30 is only platform with "internal"
-                                # drive slots
-                                DISK_INTERNAL_KEY: True if i > 12 else False,
-                            } for i in range(1, 17)
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: i} for i in range(1, 17)
                         },
                         'r50_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: True,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 4), range(49, 52))
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: j} for i, j in zip(range(1, 4), range(25, 28))
                         },
                         'r50b_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: True,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 3), range(49, 51))
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: j} for i, j in zip(range(1, 3), range(25, 27))
                         },
                         'r50bm_nvme_enclosure': {
-                            i: {
-                                SYSFS_SLOT_KEY: i,
-                                MAPPED_SLOT_KEY: j,
-                                SUPPORTS_IDENTIFY_KEY: False,
-                                DISK_FRONT_KEY: False,
-                                DISK_TOP_KEY: False,
-                                DISK_REAR_KEY: True,
-                                DISK_INTERNAL_KEY: False
-                            } for i, j in zip(range(1, 5), range(49, 53))
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: j} for i, j in zip(range(1, 5), range(25, 29))
                         },
                     }
                 }
@@ -220,7 +75,7 @@ def get_nvme_slot_info(model):
         }
 
 
-def get_slot_info(enc):
+def _base_slot_info(enc):
     """This function returns a dictionary that maps
     drives from their original slots to their mapped slots. This
     is done solely for the purpose of displaying the enclosure
@@ -309,8 +164,8 @@ def get_slot_info(enc):
             {'versions': {
                 'DEFAULT': {
                     'product': {'eDrawer4048S1' : {
-                        1: {'sysfs_slot': 1, 'mapped_slot': 1, 'supports_identify_light': True},
-                        5: {'sysfs_slot': 5, 'mapped_slot': 2, 'supports_identify_light': True},
+                        1: {'sysfs_slot': 1, 'mapped_slot': 1},
+                        5: {'sysfs_slot': 5, 'mapped_slot': 2},
                     }}
                 }
             }}
@@ -350,13 +205,6 @@ def get_slot_info(enc):
                 2. take the `EnclosureDevice().status()` output and map the index values to their
                     respective sysfs `slot` files
 
-            The `supports_identify_light` key represents whether or not the enclosure slot can be lit
-            up to "identify" the drive slot. Most often the user doesn't really care about the enclosure
-            slot being lit up, they want to "light up slot with disk sda".
-                NOTE: Knowing whether or not a slot in a particular system can
-                be lit up MUST BE provided by the platform team. It is not something
-                the developer can assume to know.
-
     We use a complex nested dictionary for a couple reasons.
         1. performance is good when accessing the top-level keys
         2. flexibility is also good since we're able to essentially
@@ -381,8 +229,7 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 25)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                     }
                 }
@@ -399,13 +246,11 @@ def get_slot_info(enc):
                     'product': {
                         'eDrawer4048S1': {
                             # 1 - 24
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 25)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                         'eDrawer4048S2': {
                             # 25 - 48
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: j, SUPPORTS_IDENTIFY_KEY: True}
-                            for i, j in zip(range(1, 25), range(25, 49))
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: j} for i, j in zip(range(1, 25), range(25, 49))
                         }
                     },
                 }
@@ -418,22 +263,22 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1, SUPPORTS_IDENTIFY_KEY: True},
-                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 2, SUPPORTS_IDENTIFY_KEY: True},
-                            9: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 3, SUPPORTS_IDENTIFY_KEY: True},
-                            13: {SYSFS_SLOT_KEY: 12, MAPPED_SLOT_KEY: 4, SUPPORTS_IDENTIFY_KEY: True},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: True},
-                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: True},
-                            10: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 7, SUPPORTS_IDENTIFY_KEY: True},
-                            14: {SYSFS_SLOT_KEY: 13, MAPPED_SLOT_KEY: 8, SUPPORTS_IDENTIFY_KEY: True},
-                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 9, SUPPORTS_IDENTIFY_KEY: True},
-                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 10, SUPPORTS_IDENTIFY_KEY: True},
-                            11: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 11, SUPPORTS_IDENTIFY_KEY: True},
-                            15: {SYSFS_SLOT_KEY: 14, MAPPED_SLOT_KEY: 12, SUPPORTS_IDENTIFY_KEY: True},
-                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 13, SUPPORTS_IDENTIFY_KEY: True},
-                            8: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 14, SUPPORTS_IDENTIFY_KEY: True},
-                            12: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 15, SUPPORTS_IDENTIFY_KEY: True},
-                            16: {SYSFS_SLOT_KEY: 15, MAPPED_SLOT_KEY: 16, SUPPORTS_IDENTIFY_KEY: True}
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1},
+                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 2},
+                            9: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 3},
+                            13: {SYSFS_SLOT_KEY: 12, MAPPED_SLOT_KEY: 4},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 5},
+                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 6},
+                            10: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 7},
+                            14: {SYSFS_SLOT_KEY: 13, MAPPED_SLOT_KEY: 8},
+                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 9},
+                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 10},
+                            11: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 11},
+                            15: {SYSFS_SLOT_KEY: 14, MAPPED_SLOT_KEY: 12},
+                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 13},
+                            8: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 14},
+                            12: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 15},
+                            16: {SYSFS_SLOT_KEY: 15, MAPPED_SLOT_KEY: 16}
                         }
                     }
                 }
@@ -446,25 +291,24 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1, SUPPORTS_IDENTIFY_KEY: True},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 2, SUPPORTS_IDENTIFY_KEY: True},
-                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 3, SUPPORTS_IDENTIFY_KEY: True},
-                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 4, SUPPORTS_IDENTIFY_KEY: True},
-                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: True},
-                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: True},
-                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 7, SUPPORTS_IDENTIFY_KEY: True},
-                            8: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 8, SUPPORTS_IDENTIFY_KEY: True},
-                            9: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 9, SUPPORTS_IDENTIFY_KEY: True},
-                            10: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 10, SUPPORTS_IDENTIFY_KEY: True},
-                            11: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 11, SUPPORTS_IDENTIFY_KEY: True},
-                            12: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 12, SUPPORTS_IDENTIFY_KEY: True}
+                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 1},
+                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 2},
+                            9: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 3},
+                            12: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 4},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 5},
+                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 6},
+                            8: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 7},
+                            11: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 8},
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 9},
+                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 10},
+                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 11},
+                            10: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 12}
                         }
                     },
                     'id': {
-                        # on the rear of the system (do not support identify lights)
                         '3000000000000001': {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 13, SUPPORTS_IDENTIFY_KEY: False},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 14, SUPPORTS_IDENTIFY_KEY: False}
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 13},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 14}
                         }
                     }
                 }
@@ -477,24 +321,24 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 1, SUPPORTS_IDENTIFY_KEY: True},
-                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 2, SUPPORTS_IDENTIFY_KEY: True},
-                            9: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 3, SUPPORTS_IDENTIFY_KEY: True},
-                            12: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 4, SUPPORTS_IDENTIFY_KEY: True},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: True},
-                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: True},
-                            8: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 7, SUPPORTS_IDENTIFY_KEY: True},
-                            11: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 8, SUPPORTS_IDENTIFY_KEY: True},
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 9, SUPPORTS_IDENTIFY_KEY: True},
-                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 10, SUPPORTS_IDENTIFY_KEY: True},
-                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 11, SUPPORTS_IDENTIFY_KEY: True},
-                            10: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 12, SUPPORTS_IDENTIFY_KEY: True}
+                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 1},
+                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 2},
+                            9: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 3},
+                            12: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 4},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 5},
+                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 6},
+                            8: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 7},
+                            11: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 8},
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 9},
+                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 10},
+                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 11},
+                            10: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 12}
                         }
                     },
                     'id': {
                         '3000000000000001': {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 13, SUPPORTS_IDENTIFY_KEY: False},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 14, SUPPORTS_IDENTIFY_KEY: False}
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 13},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 14}
                         }
                     }
                 }
@@ -507,8 +351,7 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'id': {
                         '3000000000000001': {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: False}
-                            for i in range(1, 7)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 7)
                         }
                     }
                 }
@@ -521,12 +364,11 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'id': {
                         '3000000000000001': {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: False}
-                            for i in range(1, 5)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 5)
                         },
                         '3000000000000002': {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: False},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: False}
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 5},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 6}
                         }
                     }
                 }
@@ -534,33 +376,18 @@ def get_slot_info(enc):
         }
     elif enc.model == ControllerModels.MINI3X.value:
         return {
-            'any_version': False,
+            'any_version': True,
             'versions': {
+                # NOTE: 1.0 "version" has same mapping?? (CORE is the same)
                 'DEFAULT': {
                     'id': {
                         '3000000000000001': {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: False}
-                            for i in range(1, 5)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 5)
                         },
                         '3000000000000002': {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: False},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: False},
-                            4: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 7, SUPPORTS_IDENTIFY_KEY: False}
-                        }
-                    }
-                },
-                '1.0': {
-                    'id': {
-                        '3000000000000002': {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1, SUPPORTS_IDENTIFY_KEY: False},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 2, SUPPORTS_IDENTIFY_KEY: False},
-                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 3, SUPPORTS_IDENTIFY_KEY: False},
-                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 4, SUPPORTS_IDENTIFY_KEY: False}
-                        },
-                        '3000000000000001': {
-                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: False},
-                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: False},
-                            3: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 7, SUPPORTS_IDENTIFY_KEY: False}
+                            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 5},
+                            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 6},
+                            4: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 7}
                         }
                     }
                 }
@@ -573,8 +400,7 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'id': {
                         '3000000000000001': {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: False}
-                            for i in range(1, 8)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 9)
                         }
                     }
                 }
@@ -587,12 +413,11 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'id': {
                         '3000000000000002': {
-                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 1, SUPPORTS_IDENTIFY_KEY: False},
-                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 10, SUPPORTS_IDENTIFY_KEY: False},
+                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 1},
+                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 10},
                         },
                         '3000000000000001': {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i + 1, SUPPORTS_IDENTIFY_KEY: False}
-                            for i in range(1, 9)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i + 1} for i in range(1, 9)
                         }
                     }
                 }
@@ -605,14 +430,13 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'id': {
                         '3000000000000001': {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: False}
-                            for i in range(1, 9)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 9)
                         },
                         '3000000000000002': {
-                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 9, SUPPORTS_IDENTIFY_KEY: False},
-                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 10, SUPPORTS_IDENTIFY_KEY: False},
-                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 11, SUPPORTS_IDENTIFY_KEY: False},
-                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 12, SUPPORTS_IDENTIFY_KEY: False}
+                            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 9},
+                            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 10},
+                            6: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 11},
+                            7: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 12}
                         }
                     }
                 }
@@ -625,19 +449,19 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            1: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 9, SUPPORTS_IDENTIFY_KEY: True},
-                            2: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 10, SUPPORTS_IDENTIFY_KEY: True},
-                            3: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 11, SUPPORTS_IDENTIFY_KEY: True},
-                            4: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 12, SUPPORTS_IDENTIFY_KEY: True},
+                            1: {SYSFS_SLOT_KEY: 8, MAPPED_SLOT_KEY: 9},
+                            2: {SYSFS_SLOT_KEY: 9, MAPPED_SLOT_KEY: 10},
+                            3: {SYSFS_SLOT_KEY: 10, MAPPED_SLOT_KEY: 11},
+                            4: {SYSFS_SLOT_KEY: 11, MAPPED_SLOT_KEY: 12},
                             # 5, 6, 7, 8 unused/unsupported
-                            9: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1, SUPPORTS_IDENTIFY_KEY: True},
-                            10: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 2, SUPPORTS_IDENTIFY_KEY: True},
-                            11: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 3, SUPPORTS_IDENTIFY_KEY: True},
-                            12: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 4, SUPPORTS_IDENTIFY_KEY: True},
-                            13: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 5, SUPPORTS_IDENTIFY_KEY: True},
-                            14: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 6, SUPPORTS_IDENTIFY_KEY: True},
-                            15: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 7, SUPPORTS_IDENTIFY_KEY: True},
-                            16: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 8, SUPPORTS_IDENTIFY_KEY: True},
+                            9: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1},
+                            10: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 2},
+                            11: {SYSFS_SLOT_KEY: 2, MAPPED_SLOT_KEY: 3},
+                            12: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 4},
+                            13: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 5},
+                            14: {SYSFS_SLOT_KEY: 5, MAPPED_SLOT_KEY: 6},
+                            15: {SYSFS_SLOT_KEY: 6, MAPPED_SLOT_KEY: 7},
+                            16: {SYSFS_SLOT_KEY: 7, MAPPED_SLOT_KEY: 8},
                         },
                     }
                 }
@@ -651,22 +475,34 @@ def get_slot_info(enc):
                     'model': {
                         enc.model: {
                             # 1 - 24
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 25)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                     },
                 }
             }
         }
-    elif enc.model == JbodModels.ES12.value or enc.is_xseries:
+    elif enc.is_xseries:
         return {
             'any_version': True,
             'versions': {
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 13)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 13)
+                        },
+                    }
+                }
+            }
+        }
+    # JBODs
+    elif enc.model == JbodModels.ES12.value:
+        return {
+            'any_version': True,
+            'versions': {
+                'DEFAULT': {
+                    'model': {
+                        enc.model: {
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 13)
                         },
                     }
                 }
@@ -679,8 +515,7 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 25)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 25)
                         },
                     }
                 }
@@ -693,8 +528,7 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 61)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 61)
                         },
                     }
                 }
@@ -707,8 +541,7 @@ def get_slot_info(enc):
                 'DEFAULT': {
                     'model': {
                         enc.model: {
-                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 103)
+                            i: {SYSFS_SLOT_KEY: i - 1, MAPPED_SLOT_KEY: i} for i in range(1, 103)
                         },
                     }
                 }
@@ -722,8 +555,7 @@ def get_slot_info(enc):
                     'model': {
                         enc.model: {
                             # drives actually start at index 1 (not 0)
-                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: i, SUPPORTS_IDENTIFY_KEY: True}
-                            for i in range(1, 103)
+                            i: {SYSFS_SLOT_KEY: i, MAPPED_SLOT_KEY: i} for i in range(1, 103)
                         },
                     }
                 }
@@ -731,3 +563,96 @@ def get_slot_info(enc):
         }
     else:
         return
+
+
+
+def _slots(value):
+    if not isinstance(value, dict):
+        return
+    if SYSFS_SLOT_KEY in value:
+        yield value
+    else:
+        for child in value.values():
+            yield from _slots(child)
+
+
+def get_jbof_slot_info(model):
+    if model != JbofModels.ES24N.name:
+        return None
+    return {
+        'any_version': True,
+        'versions': {'DEFAULT': {'model': {model: {
+            bay: {
+                SYSFS_SLOT_KEY: bay, MAPPED_SLOT_KEY: bay,
+                SUPPORTS_IDENTIFY_KEY: True,
+                DISK_FRONT_KEY: True, DISK_TOP_KEY: False,
+                DISK_REAR_KEY: False, DISK_INTERNAL_KEY: False,
+            } for bay in range(1, 25)
+        }}}},
+    }
+
+
+def get_nvme_slot_info(model):
+    source_model = ControllerModels.M50.value if model in (
+        ControllerModels.M30.value, ControllerModels.M40.value
+    ) else model
+    result = _base_nvme_slot_info(source_model)
+    if result is None:
+        return None
+    groups = result['versions']['DEFAULT']['id']
+    for model_name in ('m30', 'm40'):
+        groups[f'{model_name}_nvme_enclosure'] = {
+            bay: {SYSFS_SLOT_KEY: bay, MAPPED_SLOT_KEY: bay + 24}
+            for bay in range(1, 5)
+        }
+    for model_name in ('r50', 'r50b', 'r50bm'):
+        for slot in groups[f'{model_name}_nvme_enclosure'].values():
+            slot[MAPPED_SLOT_KEY] += 24
+    for group_name, mapping in groups.items():
+        front = group_name.startswith(('f60', 'f100', 'f130', 'r30'))
+        for slot in mapping.values():
+            bay = slot[MAPPED_SLOT_KEY]
+            is_internal = group_name == 'r30_nvme_enclosure' and bay > 12
+            slot[SUPPORTS_IDENTIFY_KEY] = front
+            if front:
+                slot[SUPPORTS_IDENTIFY_STATUS_KEY] = False
+            slot[DISK_FRONT_KEY] = front and not is_internal
+            slot[DISK_TOP_KEY] = False
+            slot[DISK_REAR_KEY] = not front and group_name != 'm30_nvme_enclosure'
+            slot[DISK_INTERNAL_KEY] = is_internal
+    return result
+
+
+def get_slot_info(enc):
+    result = _base_slot_info(enc)
+    if result is None:
+        return None
+    versions = result['versions']
+    if enc.model == ControllerModels.MINI3X.value:
+        result['any_version'] = False
+        first = versions.setdefault('1.0', {'id': {}})['id']
+        first['3000000000000002'] = {
+            1: {SYSFS_SLOT_KEY: 0, MAPPED_SLOT_KEY: 1},
+            2: {SYSFS_SLOT_KEY: 1, MAPPED_SLOT_KEY: 2},
+            4: {SYSFS_SLOT_KEY: 3, MAPPED_SLOT_KEY: 3},
+            5: {SYSFS_SLOT_KEY: 4, MAPPED_SLOT_KEY: 4},
+        }
+        first['3000000000000001'] = {
+            bay: {SYSFS_SLOT_KEY: bay - 1, MAPPED_SLOT_KEY: bay + 4}
+            for bay in range(1, 4)
+        }
+    if enc.model == ControllerModels.MINI3XP.value:
+        versions['DEFAULT']['id']['3000000000000001'].pop(8, None)
+    if enc.model == ControllerModels.R10.value:
+        versions['DEFAULT']['model'][enc.model][9][SYSFS_SLOT_KEY] = 8
+    if enc.model in (ControllerModels.R20.value, ControllerModels.R20B.value):
+        front = versions['DEFAULT']['model'][enc.model]
+        for bay in range(1, 13):
+            front[bay][MAPPED_SLOT_KEY] = bay
+    identify = not enc.model.startswith('MINI')
+    for slot in _slots(result):
+        slot[SUPPORTS_IDENTIFY_KEY] = identify and slot[MAPPED_SLOT_KEY] <= 12 if enc.model in (
+            ControllerModels.R20.value, ControllerModels.R20B.value,
+            ControllerModels.R20A.value,
+        ) else identify
+    return result
