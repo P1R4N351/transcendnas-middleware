@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 import re
 import statistics
 import typing
@@ -166,6 +171,8 @@ class GraphBase(metaclass=GraphMeta):
             }
             if self.aggregations and aggregate:
                 data = self.aggregate_metrics(data)
+            else:
+                data['aggregations'] = None
 
             results.append(data)
 
