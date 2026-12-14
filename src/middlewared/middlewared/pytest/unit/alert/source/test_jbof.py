@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from unittest.mock import Mock
 
 import pytest
@@ -445,7 +450,7 @@ async def test__jbof_redfish_comm_alert():
     assert len(alerts) == 1, alerts
     alert = alerts[0]
     assert alert == Alert(JBOFRedfishCommAlertClass, args=jbof1_id_dict)
-    assert alert.formatted == f'JBOF: "{desc1}" ({ip1}/{ip2}) Failed to communicate with redfish interface.'
+    assert alert.formatted == f'The management interface for "{desc1}" did not answer at {ip1} or {ip2}.'
 
 
 @pytest.mark.asyncio
@@ -472,7 +477,7 @@ async def test__jbof_invalid_data():
     assert len(alerts) == 1, alerts
     alert = alerts[0]
     assert alert.klass == JBOFInvalidDataAlertClass
-    assert alert.formatted == f'JBOF: "{desc1}" ({ip1}/{ip2}) does not provide valid data for: elements'
+    assert alert.formatted == f'The elements data from "{desc1}" is missing or invalid (management: {ip1}, {ip2}).'
 
 
 @pytest.mark.asyncio
@@ -493,7 +498,7 @@ async def test__jbof_psu_critical():
     assert len(alerts) == 1, alerts
     alert = alerts[0]
     assert alert.klass == JBOFElementCriticalAlertClass
-    assert alert.formatted == f'JBOF: "{desc1}" ({ip1}/{ip2}) Power Supply PSU1 is critical: LossOfInput'
+    assert alert.formatted == f'On "{desc1}", Power Supply PSU1 reports a critical state: LossOfInput (management: {ip1}, {ip2}).'
 
 
 @pytest.mark.asyncio
@@ -514,7 +519,7 @@ async def test__jbof_fan_noncritical():
     assert len(alerts) == 1, alerts
     alert = alerts[0]
     assert alert.klass == JBOFElementWarningAlertClass
-    assert alert.formatted == f'JBOF: "{desc1}" ({ip1}/{ip2}) Cooling Fan6 is noncritical: SpeedRPM=12345.0'
+    assert alert.formatted == f'On "{desc1}", Cooling Fan6 reports a warning: SpeedRPM=12345.0 (management: {ip1}, {ip2}).'
 
 
 @pytest.mark.asyncio
@@ -535,7 +540,7 @@ async def test__jbof_temp_sensor_critical():
     assert len(alerts) == 1, alerts
     alert = alerts[0]
     assert alert.klass == JBOFElementCriticalAlertClass
-    assert alert.formatted == f'JBOF: "{desc1}" ({ip1}/{ip2}) Temperature Sensors TempDrive1 is critical: 50.0 C'
+    assert alert.formatted == f'On "{desc1}", Temperature Sensors TempDrive1 reports a critical state: 50.0 C (management: {ip1}, {ip2}).'
 
 
 @pytest.mark.asyncio
@@ -556,4 +561,4 @@ async def test__jbof_volt_sensor_critical():
     assert len(alerts) == 1, alerts
     alert = alerts[0]
     assert alert.klass == JBOFElementCriticalAlertClass
-    assert alert.formatted == f'JBOF: "{desc1}" ({ip1}/{ip2}) Voltage Sensor VoltPS1Vin is critical: 100'
+    assert alert.formatted == f'On "{desc1}", Voltage Sensor VoltPS1Vin reports a critical state: 100 (management: {ip1}, {ip2}).'

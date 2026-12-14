@@ -25,29 +25,29 @@ class JBOFTearDownFailureAlertClass(AlertClass, SimpleOneShotAlertClass):
 class JBOFRedfishCommAlertClass(AlertClass):
     category = AlertCategory.HARDWARE
     level = AlertLevel.CRITICAL
-    title = 'Failed to Communicate with JBOF'
-    text = 'JBOF: "%(desc)s" (%(ip1)s/%(ip2)s) Failed to communicate with redfish interface.'
+    title = 'JBOF management is unreachable'
+    text = 'The management interface for "%(desc)s" did not answer at %(ip1)s or %(ip2)s.'
 
 
 class JBOFInvalidDataAlertClass(AlertClass):
     category = AlertCategory.HARDWARE
     level = AlertLevel.CRITICAL
-    title = 'JBOF has invalid data'
-    text = 'JBOF: "%(desc)s" (%(ip1)s/%(ip2)s) does not provide valid data for: %(keys)s'
+    title = 'JBOF returned incomplete data'
+    text = 'The %(keys)s data from "%(desc)s" is missing or invalid (management: %(ip1)s, %(ip2)s).'
 
 
 class JBOFElementWarningAlertClass(AlertClass):
     category = AlertCategory.HARDWARE
     level = AlertLevel.WARNING
-    title = 'JBOF element non-critical'
-    text = 'JBOF: "%(desc)s" (%(ip1)s/%(ip2)s) %(etype)s %(key)s is noncritical: %(value)s'
+    title = 'JBOF component warning'
+    text = 'On "%(desc)s", %(etype)s %(key)s reports a warning: %(value)s (management: %(ip1)s, %(ip2)s).'
 
 
 class JBOFElementCriticalAlertClass(AlertClass):
     category = AlertCategory.HARDWARE
     level = AlertLevel.CRITICAL
-    title = 'JBOF element critical'
-    text = 'JBOF: "%(desc)s" (%(ip1)s/%(ip2)s) %(etype)s %(key)s is critical: %(value)s'
+    title = 'JBOF component failure'
+    text = 'On "%(desc)s", %(etype)s %(key)s reports a critical state: %(value)s (management: %(ip1)s, %(ip2)s).'
 
 
 class JBOFAlertSource(AlertSource):
