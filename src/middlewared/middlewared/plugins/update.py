@@ -40,7 +40,7 @@ BAD_UPGRADES = {
         that train.
     """),
     CompareTrainsResult.MAJOR_DOWNGRADE: textwrap.dedent("""\
-        Downgrading TrueNAS installation is not supported.
+        Downgrading a geNASis installation is not supported.
         If you have an existing boot environment that uses that train, boot into it in order to upgrade
         that train.
     """),
