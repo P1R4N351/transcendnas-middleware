@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 
 import middlewared.sqlalchemy as sa
@@ -8,9 +12,7 @@ from middlewared.api.current import (
 )
 from middlewared.plugins.docker.state_utils import catalog_ds_path, CATALOG_DATASET_NAME
 from middlewared.service import ConfigService, private, ValidationErrors
-from middlewared.utils import ProductType
-
-from .utils import OFFICIAL_ENTERPRISE_TRAIN, OFFICIAL_LABEL, TMP_IX_APPS_CATALOGS
+from .utils import OFFICIAL_LABEL, TMP_IX_APPS_CATALOGS
 
 
 class CatalogModel(sa.Model):
@@ -80,15 +82,6 @@ class CatalogService(ConfigService):
                 f'{schema}.preferred_trains',
                 'At least 1 preferred train must be specified.'
             )
-        if (
-            await self.middleware.call('system.product_type') == ProductType.ENTERPRISE and
-            OFFICIAL_ENTERPRISE_TRAIN not in data['preferred_trains']
-        ):
-            verrors.add(
-                f'{schema}.preferred_trains',
-                f'Enterprise systems must at least have {OFFICIAL_ENTERPRISE_TRAIN!r} train enabled'
-            )
-
         verrors.check()
 
     @api_method(CatalogUpdateArgs, CatalogUpdateResult)
@@ -104,31 +97,4 @@ class CatalogService(ConfigService):
 
     @private
     async def update_train_for_enterprise(self):
-        catalog = await self.middleware.call('catalog.config')
-        if await self.middleware.call('system.product_type') == ProductType.ENTERPRISE:
-            preferred_trains = []
-            # Logic coming from here
-            # https://github.com/truenas/middleware/blob/e7f2b29b6ff8fadcc9fdd8d7f104cbbf5172fc5a/src/middlewared
-            # /middlewared/plugins/catalogs_linux/update.py#L341
-            can_have_multiple_trains = not await self.middleware.call('system.is_ha_capable') and not (
-                await self.middleware.call('failover.hardware')
-            ).startswith('TRUENAS-R')
-            if OFFICIAL_ENTERPRISE_TRAIN not in catalog['preferred_trains'] and can_have_multiple_trains:
-                preferred_trains = catalog['preferred_trains'] + [OFFICIAL_ENTERPRISE_TRAIN]
-            elif not can_have_multiple_trains:
-                preferred_trains = [OFFICIAL_ENTERPRISE_TRAIN]
-
-            if preferred_trains:
-                await self.middleware.call(
-                    'datastore.update', self._config.datastore, OFFICIAL_LABEL, {
-                        'preferred_trains': preferred_trains,
-                    },
-                )
-
-
-async def enterprise_train_update(middleware, *args, **kwargs):
-    await middleware.call('catalog.update_train_for_enterprise')
-
-
-async def setup(middleware):
-    middleware.register_hook('system.post_license_update', enterprise_train_update)
+        """Retain the migration API without changing operator-selected trains."""
