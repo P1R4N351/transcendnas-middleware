@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 import asyncio
 
 from middlewared.utils import run
@@ -65,7 +70,7 @@ class ISCSITargetService(SimpleService):
                 try:
                     return await self.middleware.call("iscsi.alua.become_active")
                 except Exception:
-                    self.logger.warning('Failover exception', exc_info=True)
+                    self.middleware.logger.warning('Failover exception', exc_info=True)
                     # Fall through
         # Fallback to doing a regular restart
         return await self.middleware.call('service.restart', self.name, {'ha_propagate': False})
