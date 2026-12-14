@@ -1,6 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from datetime import timedelta
 
-from middlewared.alert.base import AlertClass, AlertCategory, Alert, AlertLevel, AlertSource, ProductType
+from middlewared.alert.base import AlertClass, AlertCategory, Alert, AlertLevel, AlertSource
 from middlewared.alert.schedule import IntervalSchedule
 
 
@@ -14,7 +19,6 @@ class FIPSMisconfigurationAlertClass(AlertClass):
 class FIPSProviderAlertSource(AlertSource):
     schedule = IntervalSchedule(timedelta(hours=1))
 
-    products = (ProductType.ENTERPRISE,)
     run_on_backup_node = False
 
     async def check(self):
