@@ -10,7 +10,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from middlewared.utils.genasis_supporter import (
-    InvalidSupporterReceipt, merge_verified_receipts, verified_badges, verify_supporter_receipt,
+    InvalidSupporterReceipt, merge_verified_receipts, merge_verified_revocations, verified_badges,
+    verify_supporter_receipt, verify_supporter_revocation,
 )
 
 
@@ -30,6 +31,18 @@ def signed(private_key, *, receipt_id='receipt_1234567890123456', payment_ref='p
     if expires_at is not None:
         claims['exp'] = expires_at
     payload = encoded(claims)
+    message = f'{header}.{payload}'
+    signature = base64.urlsafe_b64encode(private_key.sign(message.encode())).rstrip(b'=').decode()
+    return f'{message}.{signature}'
+
+
+def signed_revocation(private_key, *, receipt_id='receipt_1234567890123456',
+                      payment_ref='payment_1234567890123456', issued_at=NOW,
+                      revoked_at=NOW - 60, key_id='test-key', product='genasis-supporter',
+                      issuer='transcendspectrum.com', typ='genasis-supporter-revocation+jws'):
+    header = encoded({'alg': 'EdDSA', 'kid': key_id, 'typ': typ})
+    payload = encoded({'iss': issuer, 'product': product, 'receipt_id': receipt_id,
+                       'payment_ref': payment_ref, 'iat': issued_at, 'revoked_at': revoked_at})
     message = f'{header}.{payload}'
     signature = base64.urlsafe_b64encode(private_key.sign(message.encode())).rstrip(b'=').decode()
     return f'{message}.{signature}'
@@ -107,3 +120,60 @@ def test_malformed_persisted_receipt_does_not_break_badge_readback(signer):
     private_key, keys = signer
     good = signed(private_key)
     assert verified_badges(['\ud800', {'bad': 'value'}, good], keys, NOW) == [{'kind': 'supporter'}]
+
+
+def test_signed_revocation_suppresses_badge_and_blocks_reimport(signer):
+    private_key, keys = signer
+    receipt = signed(private_key)
+    revocation = signed_revocation(private_key)
+    assert verify_supporter_revocation(revocation, keys, NOW) == {
+        'receipt_id': 'receipt_1234567890123456', 'payment_ref': 'payment_1234567890123456',
+    }
+    assert verified_badges([receipt], keys, NOW, [revocation]) == []
+    assert merge_verified_revocations([], [revocation, revocation], keys, NOW) == [revocation]
+    with pytest.raises(InvalidSupporterReceipt, match='revoked'):
+        merge_verified_receipts([receipt], [receipt], keys, NOW, [revocation])
+
+
+def test_revocation_survives_import_order_and_reissue(signer):
+    private_key, keys = signer
+    revocation = signed_revocation(private_key)
+    assert verified_badges([], keys, NOW, [revocation]) == []
+    reissued = signed(private_key, issued_at=NOW - 100)
+    with pytest.raises(InvalidSupporterReceipt, match='revoked'):
+        merge_verified_receipts([], [reissued], keys, NOW, [revocation])
+    other_id_same_payment = signed(private_key, receipt_id='receipt_9876543210987654')
+    assert verified_badges([other_id_same_payment], keys, NOW, [revocation]) == []
+
+
+@pytest.mark.parametrize('change', [
+    {'typ': 'genasis-supporter+jws'},
+    {'product': 'other-product'},
+    {'issuer': 'other.example'},
+    {'key_id': 'unknown-key'},
+    {'issued_at': NOW + 301},
+    {'revoked_at': NOW + 301},
+    {'revoked_at': -1},
+])
+def test_invalid_revocations_do_not_suppress_badges(signer, change):
+    private_key, keys = signer
+    receipt = signed(private_key)
+    revocation = signed_revocation(private_key, **change)
+    with pytest.raises(InvalidSupporterReceipt):
+        verify_supporter_revocation(revocation, keys, NOW)
+    assert verified_badges([receipt], keys, NOW, [revocation]) == [{'kind': 'supporter'}]
+
+
+def test_tampered_revocation_and_conflicting_identity_rejected(signer):
+    private_key, keys = signer
+    revocation = signed_revocation(private_key)
+    parts = revocation.split('.')
+    parts[1] = encoded({'iss': 'transcendspectrum.com', 'product': 'genasis-supporter',
+                        'receipt_id': 'receipt_9999999999999999',
+                        'payment_ref': 'payment_1234567890123456',
+                        'iat': NOW, 'revoked_at': NOW - 60})
+    with pytest.raises(InvalidSupporterReceipt, match='signature'):
+        verify_supporter_revocation('.'.join(parts), keys, NOW)
+    with pytest.raises(InvalidSupporterReceipt, match='another payment'):
+        merge_verified_revocations([revocation], [signed_revocation(private_key,
+            payment_ref='payment_9876543210987654')], keys, NOW)
