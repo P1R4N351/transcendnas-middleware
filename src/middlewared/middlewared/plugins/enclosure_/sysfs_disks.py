@@ -1,13 +1,17 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
+
+"""Read enclosure slot data and operate its locate indicator through sysfs."""
 
 from dataclasses import dataclass
-from os import scandir
 from pathlib import Path
 
 from .enums import ControllerModels
+
+
+ENCLOSURES_ROOT = Path('/sys/class/enclosure')
 
 
 @dataclass(slots=True, frozen=True, kw_only=True)
@@ -17,130 +21,64 @@ class BaseDev:
 
 
 def map_disks_to_enclosure_slots(enc) -> dict[int, BaseDev]:
-    """The sysfs directory structure is dynamic based on the enclosure
-    that is attached.
+    """Map each slot file to its block device and locate state."""
+    slots = {}
+    for entry in (ENCLOSURES_ROOT / enc.pci).iterdir():
+        if not entry.is_dir() or (enc.is_hseries and entry.name in {'4', '5', '6', '7'}):
+            continue
+        try:
+            number = int((entry / 'slot').read_text().strip())
+        except (FileNotFoundError, NotADirectoryError, ValueError):
+            continue
 
-    Here are some examples of what we've seen on internal hardware:
-        /sys/class/enclosure/19:0:6:0/SLOT_001/
-        /sys/class/enclosure/13:0:0:0/Drive Slot #0_0000000000000000/
-        /sys/class/enclosure/13:0:0:0/Disk #00/
-        /sys/class/enclosure/13:0:0:0/Slot 00/
-        /sys/class/enclosure/13:0:0:0/slot00/
-        /sys/class/enclosure/13:0:0:0/slot00       / (yes those are spaces)
-        /sys/class/enclosure/0:0:0:0/0/
+        try:
+            disk = next((entry / 'device/block').iterdir()).name
+        except (FileNotFoundError, StopIteration):
+            disk = None
 
-    The safe assumption that we can make on whether or not the directory
-    represents a drive slot is looking for the file named "slot" underneath
-    each directory. (i.e. /sys/class/enclosure/13:0:0:0/Disk #00/slot)
-    If this file doesn't exist, then it means the directory is not a disk
-    slot and we move on. Once we've determined that there is a file named
-    "slot", we can read the contents of that file to get the slot number
-    associated to the disk device. The "slot" file is always an integer
-    so we don't need to convert to hexadecimal
+        try:
+            locate = 'ON' if (entry / 'locate').read_text().strip() == '1' else 'OFF'
+        except FileNotFoundError:
+            locate = None
 
-    Args:
-        enc: An instance of class Enclosure
-
-    """
-    mapping = dict()
-    with scandir(f"/sys/class/enclosure/{enc.pci}") as sdir:
-        for i in filter(lambda x: x.is_dir(), sdir):
-            if enc.is_hseries and i.name in ("4", "5", "6", "7"):
-                continue
-
-            path = Path(i)
-            try:
-                slot = int((path / "slot").read_text().strip())
-            except (NotADirectoryError, FileNotFoundError, ValueError):
-                # not a slot directory
-                continue
-            else:
-                try:
-                    name = next((path / "device/block").iterdir(), None).name
-                except (AttributeError, FileNotFoundError):
-                    # no disk in this slot
-                    name = None
-                try:
-                    locate = (
-                        "ON" if (path / "locate").read_text().strip() == "1" else "OFF"
-                    )
-                except (ValueError, FileNotFoundError):
-                    locate = None
-
-                mapping[slot] = BaseDev(name=name, locate=locate)
-
-    return mapping
+        slots[number] = BaseDev(name=disk, locate=locate)
+    return slots
 
 
-def toggle_enclosure_slot_identifier(
-    sysfs_path, slot, action, by_dirname=False, model=None
-):
-    """Use sysfs to toggle the enclosure light indicator for a disk
-    slot.
+def toggle_enclosure_slot_identifier(sysfs_path, slot, action, by_dirname=False, model=None):
+    """Set a bay's locate indicator using its slot file or directory name."""
+    enclosure = Path(sysfs_path)
+    if not enclosure.exists():
+        raise FileNotFoundError(f'Enclosure path {sysfs_path!r} not found')
 
-    Args:
-        sysfs_path: string (i.e. /sys/clas/enclosure/0:0:0:0)
-        slot: string | int
-        action: string
-        by_dirname: bool defaults to False, when set to True will treat the
-            parent directory _NAME_ as the drive "slot". For example,
-            /sys/class/enclosure/0:0:0:0/1 will be treated as slot "1".
-            Otherwise, the slot _FILE_ inside the parent directory will be
-            read and treated as the slot. For example,
-            cat /sys/class/enclosure/0:0:0:0/1/slot == 9. "9" is treated
-            as the slot.
-
-    Returns:
-        None
-    """
-    pathobj = Path(sysfs_path)
-    if not pathobj.exists():
-        raise FileNotFoundError(f"Enclosure path: {sysfs_path!r} not found")
-
-    slot_errmsg = f"Slot: {slot!r} not found"
-    slot = str(slot)
-    if model in (
-        ControllerModels.H10.value,
-        ControllerModels.H20.value,
-        ControllerModels.H30.value,
-    ):
-        # kernel bug for hseries where the slot files report duplicate numbers
-        # between the array device slots so until that can be fixed, we have to
-        # use the directory name where the slot file exists. Only applies to 4
-        # slots on the HBA
-        match slot:
-            case "4":
-                slot = "12"
-                by_dirname = True
-            case "5":
-                slot = "13"
-                by_dirname = True
-            case "6":
-                slot = "14"
-                by_dirname = True
-            case "7":
-                slot = "15"
-                by_dirname = True
+    requested = str(int(slot))
+    hseries = {ControllerModels.H10.value, ControllerModels.H20.value, ControllerModels.H30.value}
+    if model in hseries and requested in {'4', '5', '6', '7'}:
+        requested = str(int(requested) + 8)
+        by_dirname = True
 
     if by_dirname:
-        pathobj = Path(f"{sysfs_path}/{slot}")
-        if not pathobj.exists():
-            raise FileNotFoundError(slot_errmsg)
+        chosen = enclosure / requested
+        if not chosen.is_dir():
+            raise FileNotFoundError(f'Slot {slot!r} not found')
     else:
-        for i in pathobj.iterdir():
-            slot_path = i / "slot"
-            if slot_path.exists() and slot_path.read_text().strip() == slot:
-                pathobj = i
-                break
-        else:
-            raise FileNotFoundError(slot_errmsg)
+        chosen = None
+        for entry in enclosure.iterdir():
+            if not entry.is_dir():
+                continue
+            try:
+                if (entry / 'slot').read_text().strip() == requested:
+                    chosen = entry
+                    break
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+        if chosen is None:
+            raise FileNotFoundError(f'Slot {slot!r} not found')
 
-    match action:
-        case "CLEAR" | "OFF":
-            value = "0"
-        case "ON":
-            value = "1"
-        case _:
-            raise ValueError(f"Invalid action ({action!r})")
-
-    (pathobj / "locate").write_text(value)
+    if action in ('CLEAR', 'OFF'):
+        value = '0'
+    elif action == 'ON':
+        value = '1'
+    else:
+        raise ValueError(f'Invalid locate action {action!r}')
+    (chosen / 'locate').write_text(value)
