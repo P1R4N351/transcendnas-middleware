@@ -1,8 +1,15 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+import os
+
 from typing import Annotated
 
 from pydantic.functional_validators import AfterValidator
+from .string import NonEmptyString
 
-__all__ = ["UnixPerm"]
+__all__ = ["UnixPerm", "NormalPath"]
 
 
 def validate_unix_perm(value: str) -> str:
@@ -18,3 +25,10 @@ def validate_unix_perm(value: str) -> str:
 
 
 UnixPerm = Annotated[str, AfterValidator(validate_unix_perm)]
+
+
+def normalize_path(value) -> str:
+    return os.path.normpath(value)
+
+
+NormalPath = Annotated[NonEmptyString, AfterValidator(normalize_path)]
