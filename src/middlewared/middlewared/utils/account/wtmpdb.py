@@ -40,6 +40,14 @@ class WtmpDb:
             ctypes.c_char_p, ctypes.c_int64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_char_p),
         ]
         self.lib.wtmpdb_logout.restype = ctypes.c_int
+        self._read_callback = ctypes.CFUNCTYPE(
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_char_p),
+        )
+        self.lib.wtmpdb_read_all.argtypes = [
+            ctypes.c_char_p, self._read_callback, ctypes.POINTER(ctypes.c_char_p),
+        ]
+        self.lib.wtmpdb_read_all.restype = ctypes.c_int
 
     def login(self, user: str, when: datetime, tty: str, remote_host: str, service: str) -> int:
         row = self.lib.wtmpdb_login(
@@ -53,3 +61,26 @@ class WtmpDb:
     def logout(self, row: int, when: datetime) -> None:
         if self.lib.wtmpdb_logout(self.database, row, _microseconds(when), None) != 0:
             raise OSError('libwtmpdb failed to record logout')
+
+    def read_all(self) -> list[dict[str, str | None]]:
+        rows = []
+        callback_errors = []
+
+        @self._read_callback
+        def collect(_context, count, values, columns):
+            try:
+                rows.append({
+                    columns[i].decode(): values[i].decode() if values[i] is not None else None
+                    for i in range(count)
+                })
+            except Exception as exc:
+                callback_errors.append(exc)
+                return 1
+            return 0
+
+        result = self.lib.wtmpdb_read_all(self.database, collect, None)
+        if callback_errors:
+            raise callback_errors[0]
+        if result != 0:
+            raise OSError('libwtmpdb failed to read login history')
+        return rows

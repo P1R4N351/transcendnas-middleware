@@ -11,7 +11,7 @@ import socket
 import uuid
 
 from contextlib import contextmanager
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from middlewared.utils.account import utmp, authenticator, faillock
 from middlewared.utils.auth import AUID_UNSET, OTPW_MANAGER
 from middlewared.utils.origin import ConnectionOrigin
@@ -209,6 +209,29 @@ def test__future_login_legacy_marker_round_trip_in_temporary_utmp(monkeypatch, t
     finally:
         utmp.FUTURE_SESSIONS.pop(entry.ut_line, None)
         original_utmpname(utmp.LoginFile.UTMP)
+
+
+def test__future_history_query_reads_real_timestamps(monkeypatch, tmp_path):
+    database = tmp_path / 'wtmp.db'
+    database.touch()
+    monkeypatch.setattr(utmp, 'DEFAULT_DATABASE', str(database))
+    monkeypatch.setattr(utmp, '__iter_expanded_utent', lambda file: iter(()))
+    instant = datetime(2040, 1, 1, 0, 0, 0, 123457, tzinfo=UTC)
+    later = instant + timedelta(minutes=1)
+
+    class FutureLedger:
+        def read_all(self):
+            return [{
+                'Type': '3', 'Service': 'genasis-middleware', 'User': 'probe',
+                'TTY': 'ws/123456', 'RemoteHost': '127.0.0.1',
+                'Login': str(int(instant.timestamp()) * 1_000_000 + instant.microsecond),
+                'Logout': str(int(later.timestamp()) * 1_000_000 + later.microsecond),
+            }]
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    records = utmp.wtmp_query()
+    assert [record['ut_type_str'] for record in records] == ['USER_PROCESS', 'DEAD_PROCESS']
+    assert [record['ut_tv'] for record in records] == [instant, later]
 
 
 def test__login_logout():

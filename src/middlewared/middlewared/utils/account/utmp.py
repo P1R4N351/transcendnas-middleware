@@ -17,14 +17,14 @@ from .constants import (
 )
 
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from ipaddress import IPv4Address, IPv6Address
 from middlewared.utils import filter_list
 from middlewared.utils.auth import get_login_uid, AUID_UNSET, AUID_FAULTED
 from middlewared.utils.nss.pwd import getpwuid
 from socket import ntohl
 from threading import RLock  # Generally utmp operations are MT-UNSAFE and race prone
-from .wtmpdb import WtmpDb
+from .wtmpdb import DEFAULT_DATABASE, USER_PROCESS as WTMPDB_USER_PROCESS, WtmpDb
 
 
 __all__ = [
@@ -329,8 +329,35 @@ def utmp_query(filters: list | None = None, options: dict | None = None) -> list
 
 
 def wtmp_query(filters: list | None = None, options: dict | None = None) -> list:
-    """ Use query-filters and query-options to iterate /var/log/wtmp """
-    return filter_list(__iter_expanded_utent(LoginFile.WTMP), filters or [], options or {})
+    """Query legacy wtmp plus post-2038 middleware history from wtmpdb."""
+    records = list(__iter_expanded_utent(LoginFile.WTMP))
+    if os.path.exists(DEFAULT_DATABASE):
+        epoch = datetime(1970, 1, 1, tzinfo=UTC)
+        for row in WtmpDb().read_all():
+            if row['Type'] != str(WTMPDB_USER_PROCESS) or row['Service'] != 'genasis-middleware':
+                continue
+            login_usecs = int(row['Login'])
+            if login_usecs <= LEGACY_UTMP_LAST_SECOND * 1_000_000:
+                continue
+            base = {
+                'ut_pid': None, 'ut_line': row['TTY'], 'ut_id': '',
+                'ut_exit': None, 'ut_session': 0, 'ut_addr': None,
+                'loginuid': None, 'passwd': None,
+            }
+            records.append(base | {
+                'ut_type': PyUtmpType.USER_PROCESS, 'ut_type_str': 'USER_PROCESS',
+                'ut_user': row['User'], 'ut_host': row['RemoteHost'],
+                'ut_tv': epoch + timedelta(microseconds=login_usecs),
+            })
+            if row['Logout'] is not None:
+                records.append(base | {
+                    'ut_type': PyUtmpType.DEAD_PROCESS, 'ut_type_str': 'DEAD_PROCESS',
+                    'ut_user': None, 'ut_host': None,
+                    'ut_exit': asdict(PyUtmpExit(0, 0)),
+                    'ut_tv': epoch + timedelta(microseconds=int(row['Logout'])),
+                })
+    records.sort(key=lambda record: record['ut_tv'] or datetime.min.replace(tzinfo=UTC))
+    return filter_list(records, filters or [], options or {})
 
 
 def __pututline_file(file: LoginFile, entry: StructUtmp) -> None:

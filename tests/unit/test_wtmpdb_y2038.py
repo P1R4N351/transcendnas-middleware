@@ -28,3 +28,5 @@ def test_login_logout_preserve_future_timestamps(tmp_path, instant):
     with sqlite3.connect(database) as connection:
         stored = connection.execute('SELECT Login, Logout FROM wtmp WHERE ID = ?', (row,)).fetchone()
     assert stored == (_microseconds(instant), _microseconds(later))
+    history = next(record for record in ledger.read_all() if record['ID'] == str(row))
+    assert (int(history['Login']), int(history['Logout'])) == stored
