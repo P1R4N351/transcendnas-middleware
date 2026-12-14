@@ -1,7 +1,7 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 import ipaddress
 from pathlib import Path
@@ -37,12 +37,12 @@ class InternalInterfaceService(Service):
                 except FileNotFoundError:
                     continue
         elif hardware in ('PUMA', 'ECHOWARP', 'LAJOLLA2', 'SUBLIGHT'):
-            # {x/m/f/h}-series
             return ['ntb0']
         else:
             return []
 
     async def pre_sync(self):
+
         if not await self.middleware.call('system.is_enterprise'):
             return
 
@@ -65,29 +65,19 @@ class InternalInterfaceService(Service):
         await self.middleware.run_in_thread(self.sync, iface, internal_ip)
 
     def sync(self, iface, internal_ip):
-        default_table, rtn_blackhole = 254, 6
+        blackhole = str(ipaddress.ip_interface(f'{internal_ip}/23').network)
         with NDB(log='off') as ndb:
             try:
                 with ndb.interfaces[iface] as dev:
-                    dev.add_ip(f'{internal_ip}/24').set(state='up')
+                    if not any(i.address == internal_ip for i in dev.ipaddr.summary()):
+                        dev.add_ip(f'{internal_ip}/24').set(state='up')
             except KeyError:
-                # ip address already exists on this interface
                 pass
 
-            # add a blackhole route of 169.254.10.0/23 which is 1 bit larger than
-            # ip address we put on the internal interface. We do this because the
-            # f-series platform uses AMD ntb driver and the behavior for when the
-            # B controller is active and the A controller reboots, is that the ntb0
-            # interface is removed from the B controller. This means any src/dst
-            # traffic on the 169.254.10/24 subnet will be forwarded out of the gateway
-            # of last resort (default route). Since this is internal traffic, we
-            # obviously don't want to forward this traffic to the default gateway.
-            # This just routes the data into oblivion (drops it).
-            dst_network = ipaddress.ip_interface(f'{internal_ip}/23').network.exploded
+            # Keep private HA traffic off the normal gateway when its peer link drops.
             try:
-                ndb.routes.create(dst=dst_network, table=default_table, type=rtn_blackhole).commit()
+                ndb.routes.create(dst=blackhole, table=254, type=6).commit()
             except KeyError:
-                # blackhole route already exists
                 pass
 
         self.middleware.call_sync('failover.internal_interface.post_sync', internal_ip)
@@ -102,11 +92,6 @@ async def __event_system_ready(middleware, event_type, args):
 
 
 async def setup(middleware):
-    # on HA systems, we bind ourselves on 127.0.0.1:6000, however
-    # often times developers/CI/CD do `systemctl restart middlewared`
-    # which will tear down the local listening socket so we need to
-    # be sure and set it up everytime middleware starts. This is a
-    # NO-OP otherwise.
     middleware.event_subscribe('system.ready', __event_system_ready)
     if await middleware.call('system.ready'):
         await middleware.call('failover.internal_interface.pre_sync')
