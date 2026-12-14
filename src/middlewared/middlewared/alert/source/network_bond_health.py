@@ -7,25 +7,25 @@
 from middlewared.alert.base import Alert, AlertCategory, AlertClass, AlertLevel, AlertSource
 
 
-class NetworkBondMissingMembersAlertClass(AlertClass):
+class BONDMissingPortsAlertClass(AlertClass):
     category = AlertCategory.NETWORK
     level = AlertLevel.CRITICAL
     title = 'Link aggregation has missing members'
-    text = 'Link aggregation %(name)s refers to unavailable interfaces: %(members)s.'
+    text = 'Link aggregation %(name)s refers to unavailable interfaces: %(missing)s.'
 
 
-class NetworkBondNoUsableMembersAlertClass(AlertClass):
+class BONDNoActivePortsAlertClass(AlertClass):
     category = AlertCategory.NETWORK
     level = AlertLevel.CRITICAL
     title = 'Link aggregation has no usable member'
     text = 'No configured member of link aggregation %(name)s has an active link.'
 
 
-class NetworkBondDegradedAlertClass(AlertClass):
+class BONDInactivePortsAlertClass(AlertClass):
     category = AlertCategory.NETWORK
     level = AlertLevel.WARNING
     title = 'Link aggregation has inactive members'
-    text = 'Link aggregation %(name)s has inactive interfaces: %(members)s.'
+    text = 'Link aggregation %(name)s has inactive interfaces: %(ports)s.'
 
 
 def evaluate_bonds(interfaces):
@@ -47,19 +47,19 @@ def evaluate_bonds(interfaces):
         name = bond['id']
 
         if absent:
-            alerts.append(Alert(NetworkBondMissingMembersAlertClass, {
-                'name': name, 'members': ', '.join(absent),
+            alerts.append(Alert(BONDMissingPortsAlertClass, {
+                'name': name, 'missing': ', '.join(absent),
             }))
         if not active_count:
-            alerts.append(Alert(NetworkBondNoUsableMembersAlertClass, {'name': name}))
+            alerts.append(Alert(BONDNoActivePortsAlertClass, {'name': name}))
         elif inactive and bond.get('lag_protocol') != 'FAILOVER':
-            alerts.append(Alert(NetworkBondDegradedAlertClass, {
-                'name': name, 'members': ', '.join(inactive),
+            alerts.append(Alert(BONDInactivePortsAlertClass, {
+                'name': name, 'ports': ', '.join(inactive),
             }))
 
     return alerts
 
 
-class NetworkBondHealthAlertSource(AlertSource):
+class BondStatus(AlertSource):
     async def check(self):
         return evaluate_bonds(await self.middleware.call('interface.query'))
