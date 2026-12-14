@@ -384,7 +384,7 @@ class MailService(ConfigService):
                     # This is because FreeNAS doesn't run a full MTA.
                     # else:
                     #    server.connect()
-                    server.sendmail(from_addr.encode(), recipients, msg.as_string())
+                    server.sendmail(from_addr, recipients, msg.as_string())
         except DenyNetworkActivity:
             self.logger.warning('Sending email denied')
             return False
@@ -451,8 +451,9 @@ class MailService(ConfigService):
                             # Update `From` address from currently used config because if the SMTP user changes,
                             # already queued messages might not be sent due to (553, b'Relaying disallowed as xxx')
                             # error
-                            queue.message['From'] = self._from_addr(config)
-                            server.sendmail(queue.message['From'].encode(),
+                            from_addr = self._from_addr(config)
+                            queue.message.replace_header('From', from_addr)
+                            server.sendmail(from_addr,
                                             queue.recipients,
                                             queue.message.as_string())
                 except DenyNetworkActivity:
@@ -484,7 +485,7 @@ class MailService(ConfigService):
             else:
                 from_addr = Header(config['fromemail'], 'ascii')
 
-        return from_addr
+        return from_addr.encode()
 
     @private
     async def local_administrators_emails(self):
