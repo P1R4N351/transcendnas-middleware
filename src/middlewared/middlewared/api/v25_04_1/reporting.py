@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 import typing
 
 from pydantic import Field
@@ -64,7 +69,7 @@ class ReportingGetDataResponse(BaseModel):
     name: NonEmptyString
     identifier: str | None
     data: list
-    aggregations: Aggregations
+    aggregations: Aggregations | None
     start: timestamp
     end: timestamp
     legend: list[str]
