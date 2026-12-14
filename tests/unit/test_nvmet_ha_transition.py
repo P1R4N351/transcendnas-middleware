@@ -46,6 +46,14 @@ def test_ready_starts_ana_standby_but_not_plain_ha_standby():
         assert any(method == 'nvmet.global.start' for method, _ in middleware.calls) == should_start
 
 
+def test_rdma_setting_is_not_hidden_by_product_edition():
+    for enabled in (False, True):
+        middleware = Middleware({'nvmet.global.config': {'rdma': enabled}})
+        service = SimpleNamespace(middleware=middleware)
+        assert asyncio.run(NVMetGlobalService.rdma_enabled(service)) is enabled
+        assert [method for method, _ in middleware.calls] == ['nvmet.global.config']
+
+
 def test_backup_quiesces_target_before_pool_export():
     for ana, status, expected in (
         (False, 'BACKUP', 'service.stop'),

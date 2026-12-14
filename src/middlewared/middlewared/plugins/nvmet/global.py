@@ -116,9 +116,6 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
         """
         Returns whether RDMA is enabled or not.
         """
-        if not await self.middleware.call('system.is_enterprise'):
-            return False
-
         return (await self.middleware.call('nvmet.global.config'))['rdma']
 
     @filterable_api_method(item=NVMetGlobalSessionsItem, roles=['SHARING_NVME_TARGET_READ'])

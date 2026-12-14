@@ -29,8 +29,7 @@ class NVMetGlobalEntry(BaseModel):
     """
     RDMA is enabled for NVMe-oF.
 
-    Enabling is limited to TrueNAS Enterprise-licensed systems and requires the system and network environment have \
-    Remote Direct Memory Access (RDMA)-capable hardware.
+    Enabling requires RDMA-capable hardware and a suitable network configuration.
 
     Once enabled one or more `ports` may be configured with RDMA selected as the transport. See `nvmet.port.create`.
     """
