@@ -11,7 +11,7 @@ from middlewared.schema import accepts, Dict, List, returns, Str
 from middlewared.service import Service
 from middlewared.service_exception import CallError
 from middlewared.utils.genasis_supporter import (
-    InvalidSupporterReceipt, merge_verified_receipts, merge_verified_revocations, verified_badges,
+    MAX_RECEIPT_BYTES, InvalidSupporterReceipt, merge_verified_receipts, merge_verified_revocations, verified_badges,
 )
 
 
@@ -29,6 +29,9 @@ REVOCATIONS_KEY = 'genasis:supporter_revocations'
 
 
 class SupporterService(Service):
+    class Config:
+        cli_private = True
+
     _import_lock = asyncio.Lock()
 
     async def _stored_receipts(self):
@@ -57,7 +60,7 @@ class SupporterService(Service):
             return {'badges': []}
         return {'badges': verified_badges(receipts, ISSUER_PUBLIC_KEYS, revocations=revocations)}
 
-    @accepts(List('receipts', items=[Str('receipt', empty=False)], empty=False, private=True),
+    @accepts(List('receipts', items=[Str('receipt', empty=False, max_length=MAX_RECEIPT_BYTES)], empty=False, private=True),
              roles=['FULL_ADMIN'])
     @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
         Str('kind', required=True, enum=['supporter']),
@@ -76,7 +79,7 @@ class SupporterService(Service):
             await self.middleware.call('keyvalue.set', RECEIPTS_KEY, result)
             return {'badges': verified_badges(result, ISSUER_PUBLIC_KEYS, revocations=revocations)}
 
-    @accepts(List('revocations', items=[Str('revocation', empty=False)], empty=False, private=True),
+    @accepts(List('revocations', items=[Str('revocation', empty=False, max_length=MAX_RECEIPT_BYTES)], empty=False, private=True),
              roles=['FULL_ADMIN'])
     @returns(Dict('supporter_status', List('badges', items=[Dict('badge',
         Str('kind', required=True, enum=['supporter']),

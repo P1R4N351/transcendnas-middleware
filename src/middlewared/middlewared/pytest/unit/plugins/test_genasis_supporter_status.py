@@ -10,9 +10,63 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from middlewared.plugins import supporter
 from middlewared.plugins.system.info import SystemService
+from middlewared.utils import genasis_supporter
+
+
+def _token(key, typ, receipt_id, payment_ref, issued_at, **claims):
+    def encode(value):
+        return base64.urlsafe_b64encode(json.dumps(value, separators=(',', ':')).encode()).rstrip(b'=').decode()
+
+    header = encode({'alg': 'EdDSA', 'kid': 'test', 'typ': typ})
+    payload = encode({'iss': 'transcendspectrum.com', 'product': 'genasis-supporter',
+                      'receipt_id': receipt_id, 'payment_ref': payment_ref, 'iat': issued_at, **claims})
+    message = f'{header}.{payload}'
+    signature = base64.urlsafe_b64encode(key.sign(message.encode())).rstrip(b'=').decode()
+    return f'{message}.{signature}'
+
+
+@pytest.mark.asyncio
+async def test_revocation_survives_clock_rollback_restart_and_restore(monkeypatch):
+    assert supporter.SupporterService.Config.cli_private is True
+    key = Ed25519PrivateKey.generate()
+    monkeypatch.setattr(supporter, 'ISSUER_PUBLIC_KEYS', {'test': key.public_key().public_bytes_raw()})
+    at_import = 1797280000
+    monkeypatch.setattr(genasis_supporter.time, 'time', lambda: at_import)
+    receipt_id, payment_ref = 'receipt_1234567890123456', 'payment_1234567890123456'
+    receipt = _token(key, 'genasis-supporter+jws', receipt_id, payment_ref, at_import - 7200)
+    revocation = _token(key, 'genasis-supporter-revocation+jws', receipt_id, payment_ref,
+                        at_import, revoked_at=at_import - 60)
+    state = {}
+
+    async def call(method, name, value=None):
+        if method == 'keyvalue.get':
+            return state.get(name, value)
+        if method == 'keyvalue.set':
+            state[name] = value
+            return True
+        raise AssertionError(method)
+
+    def new_service():
+        service = object.__new__(supporter.SupporterService)
+        service.middleware = Mock(call=call)
+        service.logger = Mock()
+        return service
+
+    service = new_service()
+    assert await service.import_receipts([receipt]) == {'badges': [{'kind': 'supporter'}]}
+    assert await service.import_revocations([revocation]) == {'badges': []}
+    restored = json.loads(json.dumps(state))
+    monkeypatch.setattr(genasis_supporter.time, 'time', lambda: at_import - 3600)
+    assert await new_service().status() == {'badges': []}  # service restart
+    state.clear()
+    state.update(restored)
+    assert await new_service().status() == {'badges': []}  # restored keyvalue data
+    with pytest.raises(Exception, match='revoked'):
+        await new_service().import_receipts([receipt])
 
 
 def test_issuer_public_key_matches_published_jwk_thumbprint():
