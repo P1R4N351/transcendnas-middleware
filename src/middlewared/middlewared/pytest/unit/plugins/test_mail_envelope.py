@@ -6,7 +6,7 @@
 from email.mime.text import MIMEText
 import unittest
 
-from middlewared.plugins.mail_envelope import envelope_recipients
+from middlewared.plugins.mail_envelope import envelope_recipients, recipient_addresses
 
 
 class TestEnvelopeRecipients(unittest.TestCase):
@@ -26,6 +26,16 @@ class TestEnvelopeRecipients(unittest.TestCase):
         message['Bcc'] = 'private@example.net'
 
         self.assertEqual(envelope_recipients(message), ['owner@example.net'])
+
+    def test_explicit_recipients_survive_display_header_override(self):
+        message = MIMEText('Test')
+        message['To'] = 'undisclosed-recipients:;'
+
+        self.assertEqual(envelope_recipients(message), [])
+        self.assertEqual(
+            recipient_addresses(['Owner <owner@example.net>', 'reviewer@example.net', 'owner@example.net']),
+            ['owner@example.net', 'reviewer@example.net'],
+        )
 
 
 if __name__ == '__main__':
