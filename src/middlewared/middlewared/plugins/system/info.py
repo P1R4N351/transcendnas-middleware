@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=GPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 import hashlib
 import os
 import socket
@@ -100,6 +105,9 @@ class SystemService(Service):
         Str('system_product', required=True, null=True),
         Str('system_product_version', required=True, null=True),
         Dict('license', additional_attrs=True, null=True),  # TODO: Fill this in please
+        Dict('supporter_status', List('badges', items=[Dict('badge',
+            Str('kind', required=True, enum=['supporter']),
+        )], required=True), required=True),
         Datetime('boottime', required=True),
         Datetime('datetime', required=True),
         Str('timezone', required=True),
@@ -131,6 +139,7 @@ class SystemService(Service):
             'system_product': dmidecode['system-product-name'] if dmidecode['system-product-name'] else None,
             'system_product_version': dmidecode['system-version'] if dmidecode['system-version'] else None,
             'license': await self.middleware.call('system.license'),
+            'supporter_status': await self.middleware.call('supporter.status'),
             'boottime': time_info['boot_time'],
             'datetime': time_info['datetime'],
             'timezone': timezone_setting,
