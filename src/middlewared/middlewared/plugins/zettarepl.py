@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from ctypes import c_bool
@@ -742,6 +746,7 @@ class ZettareplService(Service):
             "only-matching-schedule": replication_task["only_matching_schedule"],
             "allow-from-scratch": replication_task["allow_from_scratch"],
             "only-from-scratch": replication_task.get("only_from_scratch", False),
+            "mount": replication_task.get("mount", True),
             "readonly": replication_task["readonly"].lower(),
             "hold-pending-snapshots": replication_task["hold_pending_snapshots"],
             "retention-policy": replication_task["retention_policy"].lower(),

@@ -70,6 +70,7 @@ def test_move_preserves_original_pool_and_backup():
     assert middleware.pool == 'newpool'
     assert calls.index('service.stop') < calls.index('zfs.snapshot.create') < calls.index('datastore.update')
     assert len(replication['also_include_naming_schema']) == 2
+    assert 'mount' not in replication  # Default mounts the destination for backup restore.
     assert 'docker.delete_backup' not in calls
     assert 'zfs.snapshot.delete' not in calls
     assert job.progress[-1][0] == 95

@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from datetime import datetime, time
 import os
 import re
@@ -501,6 +505,7 @@ class ReplicationService(CRUDService):
             ("rm", {"name": "enabled"}),
             ("add", Bool("exclude_mountpoint_property", default=True)),
             ("add", Bool("only_from_scratch", default=False)),
+            ("add", Bool("mount", default=True)),
         ),
     )
     @job(logs=True)

@@ -63,7 +63,6 @@ class DockerService(Service):
                 'replicate': True,
                 'readonly': 'IGNORE',
                 'exclude_mountpoint_property': False,
-                'mount': False,
             })
             await replication.wait()
             if replication.error:
