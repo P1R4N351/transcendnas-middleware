@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from asyncio import AbstractEventLoop, run_coroutine_threadsafe, shield
 from binascii import b2a_base64
 from errno import EACCES, EAGAIN, EINVAL, ETOOMANYREFS
@@ -24,7 +28,6 @@ from middlewared.service_exception import (
     ValidationErrors,
     get_errname,
 )
-from middlewared.utils.debug import get_frame_details
 from middlewared.utils.lock import SoftHardSemaphore, SoftHardSemaphoreLimit
 from middlewared.utils.origin import ConnectionOrigin
 from truenas_api_client import json
@@ -60,20 +63,10 @@ class WebSocketApplication(RpcWebSocketApp):
     def _send(self, data: dict[str, Any]):
         run_coroutine_threadsafe(self.response.send_str(json.dumps(data)), loop=self.loop)
 
-    def _tb_error(self, exc_info: ExcInfoType) -> dict[str, str | list[dict]]:
-        klass, exc, trace = exc_info
-        frames = []
-        cur_tb = trace
-        while cur_tb:
-            tb_frame = cur_tb.tb_frame
-            cur_tb = cur_tb.tb_next
-            cur_frame = get_frame_details(tb_frame, self.logger)
-            if cur_frame:
-                frames.append(cur_frame)
-
+    def _tb_error(self, exc_info: ExcInfoType) -> dict[str, str]:
+        klass = exc_info[0]
         return {
             "class": klass.__name__,
-            "frames": frames,
             "formatted": "".join(format_exception(*exc_info)),
             "repr": repr(exc_info[1]),
         }

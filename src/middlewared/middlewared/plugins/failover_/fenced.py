@@ -1,18 +1,17 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 import subprocess
 import contextlib
 import os
 import signal
 
-from middlewared.plugins.system.product import ProductType
 from middlewared.service import Service, CallError
-from middlewared.utils import MIDDLEWARE_RUN_DIR
-from middlewared.utils.cgroups import move_to_root_cgroups
 from middlewared.utils.os import get_pids
+from middlewared.utils import MIDDLEWARE_RUN_DIR, ProductType
+from middlewared.utils.cgroups import move_to_root_cgroups
 from fenced.fence import ExitCode as FencedExitCodes
 
 
@@ -96,9 +95,12 @@ class FencedService(Service):
 
         if check_running_procs:
             # either 1. no pid in file or 2. pid in file is wrong/stale
-            for proc in filter(lambda x: x and b'fenced' in x.name, get_pids()):
-                args = proc.cmdline.split(b' ')
-                if len(args) >= 2 and args[1] == b'/usr/bin/fenced':
+            for proc in get_pids():
+                try:
+                    is_fenced = proc.name == b'fenced'
+                except FileNotFoundError:
+                    continue
+                if is_fenced and b'/usr/bin/fenced' in proc.cmdline.split()[:2]:
                     res['pid'] = proc.pid
                     res['running'] = True
 

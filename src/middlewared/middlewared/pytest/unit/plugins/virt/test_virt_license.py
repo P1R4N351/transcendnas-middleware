@@ -8,18 +8,65 @@ from middlewared.plugins.virt.license import VirtLicenseGlobalService
 from middlewared.pytest.unit.middleware import Middleware
 
 
-@pytest.mark.parametrize('instance_type,ha_licensed,license_info,expected_result', [
-    (None, False, None, True),
-    ('CONTAINER', False, None, True),
-    ('VM', False, None, True),
-    (None, True, {'features': ['JAILS', 'VM']}, True),
-    ('CONTAINER', True, {'features': ['VM']}, False),
-    ('VM', True, {'features': ['JAILS']}, False),
-    (None, True, None, False),
+@pytest.mark.parametrize('instance_type,chassis_hardware,license_active,expected_result', [
+    (
+        None,
+        'TRUENAS-UNKNOWN',
+        None,
+        True
+    ),
+    (
+        None,
+        'TRUENAS-MINI-3.0-XL+',
+        None,
+        True
+    ),
+    (
+        None,
+        'TRUENAS-M60-HA',
+        {'features': ['JAILS', 'VM']},
+        True
+    ),
+    (
+        'CONTAINER',
+        'TRUENAS-M60-HA',
+        {'features': ['JAILS', 'VM']},
+        True
+    ),
+    (
+        'VM',
+        'TRUENAS-M60-HA',
+        {'features': ['JAILS', 'VM']},
+        True
+    ),
+    (
+        'CONTAINER',
+        'TRUENAS-M60-HA',
+        {'features': ['VM']},
+        True
+    ),
+    (
+        'VM',
+        'TRUENAS-M60-HA',
+        {'features': ['JAILS']},
+        True
+    ),
+    (
+        None,
+        'TRUENAS-M60-HA',
+        None,
+        True
+    ),
+    (
+        'VM',
+        'TRUENAS-M60-HA',
+        None,
+        True
+    ),
 ])
 @pytest.mark.asyncio
-async def test_virt_license_validation(instance_type, ha_licensed, license_info, expected_result):
+async def test_virt_license_validation(instance_type, chassis_hardware, license_active, expected_result):
     m = Middleware()
-    m['failover.licensed'] = lambda *args: ha_licensed
-    m['system.license'] = lambda *args: license_info
+    m['truenas.get_chassis_hardware'] = lambda *arg: chassis_hardware
+    m['system.license'] = lambda *arg: license_active
     assert await VirtLicenseGlobalService(m).license_active(instance_type) == expected_result

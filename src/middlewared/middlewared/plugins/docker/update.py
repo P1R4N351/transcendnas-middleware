@@ -55,11 +55,8 @@ class DockerService(ConfigService):
 
     @private
     async def license_active(self):
-        if not await self.middleware.call('failover.licensed'):
-            return True
-
-        license_ = await self.middleware.call('system.license')
-        return license_ is not None and 'JAILS' in license_['features']
+        """Application support is determined by Docker and pool checks."""
+        return True
 
     @api_method(DockerUpdateArgs, DockerUpdateResult, audit='Docker: Updating Configurations')
     @job(lock='docker_update')

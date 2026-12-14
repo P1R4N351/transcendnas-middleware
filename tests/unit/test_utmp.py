@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import ctypes
 import ipaddress
 import os
@@ -7,7 +11,7 @@ import socket
 import uuid
 
 from contextlib import contextmanager
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from middlewared.utils.account import utmp, authenticator, faillock
 from middlewared.utils.auth import AUID_UNSET, OTPW_MANAGER
 from middlewared.utils.origin import ConnectionOrigin
@@ -131,6 +135,134 @@ def test__utmp_conversion():
     ctype_entry = py_entry.to_ctype()
     converted = utmp.__parse_utmp_entry(ctypes.pointer(ctype_entry))
     assert py_entry == converted
+
+
+def test__future_login_uses_64_bit_history_and_remains_queryable(monkeypatch):
+    recorded = []
+    legacy_records = {}
+
+    class FutureLedger:
+        def login(self, user, when, tty, host, service):
+            recorded.append(('login', user, when, tty, host, service))
+            return 42
+
+        def logout(self, row, when):
+            recorded.append(('logout', row, when))
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    monkeypatch.setattr(utmp, '__pututline_file', lambda file, entry: legacy_records.__setitem__(file, entry))
+    monkeypatch.setattr(
+        utmp, 'iter_utent',
+        lambda file: iter([utmp.__parse_utmp_entry(ctypes.pointer(legacy_records[file]))])
+        if file in legacy_records else iter([]),
+    )
+    entry = utmp.PyUtmpEntry(**(
+        DEFAULT_UTMP_ENTRY | {
+            'ut_line': f'ws/{uuid.uuid4().int % 900000 + 100000}',
+            'ut_tv': datetime(2040, 1, 1, tzinfo=UTC),
+        }
+    ))
+    try:
+        utmp.login(entry)
+        session = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+        assert session['ut_tv'] == entry.ut_tv
+        assert utmp.LoginFile.WTMP not in legacy_records
+        assert legacy_records[utmp.LoginFile.UTMP].ut_tv.tv_sec == utmp.LEGACY_UTMP_LAST_SECOND
+        assert recorded[0] == ('login', entry.ut_user, entry.ut_tv, entry.ut_line,
+                               entry.ut_host, 'genasis-middleware')
+    finally:
+        utmp.logout(entry)
+    assert recorded[1][0:2] == ('logout', 42)
+    assert entry.ut_line not in utmp.FUTURE_SESSIONS
+
+
+def test__future_login_time_recovers_after_session_cache_reset(monkeypatch, tmp_path):
+    """A middleware restart must not change a surviving utmp marker's displayed time."""
+    instant = datetime(2040, 1, 1, 0, 0, 0, 123457, tzinfo=UTC)
+    entry = utmp.PyUtmpEntry(**(
+        DEFAULT_UTMP_ENTRY | {
+            'ut_line': f'ws/{uuid.uuid4().int % 900000 + 100000}',
+            'ut_tv': instant,
+        }
+    ))
+    marker = utmp.__parse_utmp_entry(ctypes.pointer(entry.to_ctype()))
+    database = tmp_path / 'wtmp.db'
+    database.touch()
+    monkeypatch.setattr(utmp, 'DEFAULT_DATABASE', str(database))
+    monkeypatch.setattr(utmp, 'iter_utent', lambda file: iter([marker]))
+    monkeypatch.setattr(utmp, 'get_login_uid', lambda pid: AUID_UNSET)
+
+    class FutureLedger:
+        def read_all(self):
+            return [{
+                'Type': '3', 'Service': 'genasis-middleware', 'User': entry.ut_user,
+                'TTY': entry.ut_line, 'RemoteHost': entry.ut_host,
+                'Login': str(int(instant.timestamp()) * 1_000_000 + instant.microsecond),
+                'Logout': None,
+            }]
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    utmp.FUTURE_SESSIONS.pop(entry.ut_line, None)
+    recovered = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+    assert recovered['ut_tv'] == instant
+
+
+def test__future_login_legacy_marker_round_trip_in_temporary_utmp(monkeypatch, tmp_path):
+    """Exercise glibc's real utmp read/write path without touching system accounting."""
+    temporary_utmp = tmp_path / 'utmp'
+    temporary_utmp.touch()
+    original_utmpname = utmp.__utmpname
+    monkeypatch.setattr(utmp, '__utmpname', lambda file: original_utmpname(str(temporary_utmp)))
+    monkeypatch.setattr(utmp, 'get_login_uid', lambda pid: AUID_UNSET)
+
+    class FutureLedger:
+        def login(self, user, when, tty, host, service):
+            return 42
+
+        def logout(self, row, when):
+            assert row == 42
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    entry = utmp.PyUtmpEntry(**(
+        DEFAULT_UTMP_ENTRY | {
+            'ut_line': f'ws/{uuid.uuid4().int % 900000 + 100000}',
+            'ut_tv': datetime(2040, 1, 1, tzinfo=UTC),
+        }
+    ))
+    try:
+        utmp.login(entry)
+        session = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+        assert session['ut_type_str'] == 'USER_PROCESS'
+        assert session['ut_tv'] == entry.ut_tv
+        utmp.logout(entry)
+        ended = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+        assert ended['ut_type_str'] == 'DEAD_PROCESS'
+    finally:
+        utmp.FUTURE_SESSIONS.pop(entry.ut_line, None)
+        original_utmpname(utmp.LoginFile.UTMP)
+
+
+def test__future_history_query_reads_real_timestamps(monkeypatch, tmp_path):
+    database = tmp_path / 'wtmp.db'
+    database.touch()
+    monkeypatch.setattr(utmp, 'DEFAULT_DATABASE', str(database))
+    monkeypatch.setattr(utmp, '__iter_expanded_utent', lambda file: iter(()))
+    instant = datetime(2040, 1, 1, 0, 0, 0, 123457, tzinfo=UTC)
+    later = instant + timedelta(minutes=1)
+
+    class FutureLedger:
+        def read_all(self):
+            return [{
+                'Type': '3', 'Service': 'genasis-middleware', 'User': 'probe',
+                'TTY': 'ws/123456', 'RemoteHost': '127.0.0.1',
+                'Login': str(int(instant.timestamp()) * 1_000_000 + instant.microsecond),
+                'Logout': str(int(later.timestamp()) * 1_000_000 + later.microsecond),
+            }]
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    records = utmp.wtmp_query()
+    assert [record['ut_type_str'] for record in records] == ['USER_PROCESS', 'DEAD_PROCESS']
+    assert [record['ut_tv'] for record in records] == [instant, later]
 
 
 def test__login_logout():

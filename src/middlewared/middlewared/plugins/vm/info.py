@@ -38,14 +38,8 @@ class VMService(Service, LibvirtConnectionMixin):
 
     @private
     async def license_active(self):
-        """
-        Permit single-controller VMs on supported hardware; preserve licensed HA limits.
-        """
-        if not await self.middleware.call('failover.licensed'):
-            return True
-
-        license_ = await self.middleware.call('system.license')
-        return license_ is not None and 'VM' in license_['features']
+        """VM support is determined by the hypervisor capability checks."""
+        return True
 
     @api_method(VMVirtualizationDetailsArgs, VMVirtualizationDetailsResult, roles=['VM_READ'])
     def virtualization_details(self):

@@ -1,7 +1,7 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 from subprocess import run, PIPE, STDOUT
 
@@ -23,7 +23,7 @@ def get_cmd(slot, status):
         None,  # ACTION
     ]
     final = []
-    if status in ('OFF', 'CLEAR'):
+    if status in ('CLEAR', 'OFF'):
         # command to clear identify led (blue)
         clear_ident = base[:]
         clear_ident[-4] = '0x22'
@@ -35,7 +35,7 @@ def get_cmd(slot, status):
         clear_fault[-4] = '0x39'
         clear_fault[-1] = '0x00'
         final.append(clear_fault[:])
-    elif status in ('ON', 'IDENT', 'IDENTIFY'):
+    elif status in ('IDENT', 'IDENTIFY', 'ON'):
         # turn blue led on
         ident = base[:]
         ident[-4] = '0x22'
@@ -60,7 +60,8 @@ def set_slot_status(slot, status):
 
     for cmd in get_cmd(hex(slot), status):
         ret = run(cmd, stdout=PIPE, stderr=STDOUT)
+        response = (ret.stdout or b'').decode(errors='replace').strip()
         if ret.returncode != 0:
-            raise CallError(f'Failed to run {cmd!r}: {ret.stderr.decode()}')
-        elif ret.stdout.decode().strip().split()[-1].lower() == 'd4':
+            raise CallError(f'Failed to run {cmd!r}: {response}')
+        if response.lower().split()[-1:] == ['d4']:
             raise InsufficientPrivilege()

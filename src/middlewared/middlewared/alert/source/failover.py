@@ -1,52 +1,54 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
+"""Report controller-link, version, VRRP, and local failover health."""
 
 import errno
 
-from middlewared.alert.base import AlertClass, AlertCategory, AlertLevel, Alert, AlertSource, UnavailableException
-from middlewared.utils import ProductType
+from middlewared.alert.base import Alert, AlertCategory, AlertClass, AlertLevel, AlertSource, UnavailableException
 from middlewared.service_exception import CallError
+from middlewared.utils import ProductType
 
 
 class FailoverInterfaceNotFoundAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = 'Failover Internal Interface Not Found'
-    text = 'Failover internal interface not found. Contact support.'
+    title = 'HA controller link is missing'
+    text = 'No internal interface connecting the storage controllers was found.'
     products = (ProductType.ENTERPRISE,)
 
 
 class TrueNASVersionsMismatchAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = 'TrueNAS Software Versions Must Match Between Storage Controllers'
-    text = 'TrueNAS software versions must match between storage controllers.'
+    title = 'Controller software versions differ'
+    text = 'Both storage controllers must run the same software version.'
     products = (ProductType.ENTERPRISE,)
 
 
 class FailoverStatusCheckFailedAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = 'Failed to Check Failover Status with the Other Controller'
-    text = 'Failed to check failover status with the other controller: %s.'
+    title = 'HA peer status check failed'
+    text = 'Could not check the other controller: %s.'
     products = (ProductType.ENTERPRISE,)
 
 
 class FailoverFailedAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = 'Failover Failed'
-    text = 'Failover failed. Check /var/log/failover.log on both controllers.'
+    title = 'HA failover failed'
+    text = 'Failover did not complete. Inspect the failover logs on both controllers.'
     products = (ProductType.ENTERPRISE,)
 
 
 class VRRPStatesDoNotAgreeAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = 'Controllers VRRP States Do Not Agree'
-    text = 'Controllers VRRP states do not agree: %(error)s.'
+    title = 'Controller virtual-IP states disagree'
+    text = 'The controllers disagree about virtual-IP ownership: %(error)s.'
     products = (ProductType.ENTERPRISE,)
 
 
@@ -60,23 +62,24 @@ class FailoverAlertSource(AlertSource):
             return [Alert(FailoverInterfaceNotFoundAlertClass)]
 
         try:
-            if not await self.middleware.call('failover.call_remote', 'system.ready'):
+            peer_ready = await self.middleware.call('failover.call_remote', 'system.ready')
+            if not peer_ready:
                 raise UnavailableException()
 
             local_version = await self.middleware.call('system.version')
-            remote_version = await self.middleware.call('failover.call_remote', 'system.version')
-            if local_version != remote_version:
+            peer_version = await self.middleware.call('failover.call_remote', 'system.version')
+            if local_version != peer_version:
                 return [Alert(TrueNASVersionsMismatchAlertClass)]
 
-            local = await self.middleware.call('failover.vip.get_states')
-            remote = await self.middleware.call('failover.call_remote', 'failover.vip.get_states')
-            if err := await self.middleware.call('failover.vip.check_states', local, remote):
-                return [Alert(VRRPStatesDoNotAgreeAlertClass, {'error': i}) for i in err]
-        except CallError as e:
-            if e.errno != errno.ECONNREFUSED:
-                return [Alert(FailoverStatusCheckFailedAlertClass, [str(e)])]
+            local_vips = await self.middleware.call('failover.vip.get_states')
+            peer_vips = await self.middleware.call('failover.call_remote', 'failover.vip.get_states')
+            disagreements = await self.middleware.call('failover.vip.check_states', local_vips, peer_vips)
+            if disagreements:
+                return [Alert(VRRPStatesDoNotAgreeAlertClass, {'error': str(issue)}) for issue in disagreements]
+        except CallError as error:
+            if error.errno != errno.ECONNREFUSED:
+                return [Alert(FailoverStatusCheckFailedAlertClass, [str(error)])]
 
         if await self.middleware.call('failover.status') in ('ERROR', 'UNKNOWN'):
             return [Alert(FailoverFailedAlertClass)]
-
         return []

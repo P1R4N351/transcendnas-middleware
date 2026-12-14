@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import enum
 
 from string import punctuation
@@ -13,18 +17,6 @@ GPOS_STIG_MAX_PASSWORD_AGE = 60  # SRG-OS-000076-GPOS-00044
 GPOS_STIG_PASSWORD_REUSE_LIMIT = 5  # SRG-OS-000077-GPOS-00045
 GPOS_STIG_PASSWORD_LENGTH = 15  # SRG-OS-000078-GPOS-00046
 GPOS_STIG_MAX_USER_LOGINS = 10  # SRG-OS-000027-GPOS-00008
-
-# The security plugin contains many options that are only
-# available for enterprise-licensed users
-ENTERPRISE_OPTIONS = frozenset([
-    'enable_fips',
-    'enable_gpos_stig',
-    'min_password_age',
-    'max_password_age',
-    'password_complexity_ruleset',
-    'min_password_length',
-    'password_history_length',
-])
 
 PASSWORD_PROMPT_AGE = 6  # Number of days before expiry at which point we prompt for new password
 

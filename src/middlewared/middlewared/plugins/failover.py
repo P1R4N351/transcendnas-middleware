@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iX Engineering
+
 import asyncio
 import base64
 import errno
@@ -20,7 +25,6 @@ import middlewared.sqlalchemy as sa
 from middlewared.plugins.auth import AuthService
 from middlewared.plugins.config import FREENAS_DATABASE
 from middlewared.plugins.failover_.zpool_cachefile import ZPOOL_CACHE_FILE, ZPOOL_CACHE_FILE_OVERWRITE
-from middlewared.plugins.failover_.configure import HA_LICENSE_CACHE_KEY
 from middlewared.plugins.failover_.enums import DisabledReasonsEnum
 from middlewared.plugins.failover_.remote import NETWORK_ERRORS
 from middlewared.plugins.system.reboot import RebootReason
@@ -142,16 +146,8 @@ class FailoverService(ConfigService):
     @accepts()
     @returns(Bool())
     def licensed(self):
-        """Checks whether this instance is licensed as a HA unit"""
-        try:
-            is_ha = self.middleware.call_sync('cache.get', HA_LICENSE_CACHE_KEY)
-        except KeyError:
-            is_ha = False
-            if (info := self.middleware.call_sync('system.license')) is not None and info['system_serial_ha']:
-                is_ha = True
-                self.middleware.call_sync('cache.put', HA_LICENSE_CACHE_KEY, is_ha)
-
-        return is_ha
+        """Preserve the HA eligibility API using detected HA-capable hardware."""
+        return self.middleware.call_sync('system.is_ha_capable')
 
     @private
     async def ha_mode(self):

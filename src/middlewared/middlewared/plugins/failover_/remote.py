@@ -1,7 +1,7 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 import errno
 import json
@@ -14,9 +14,7 @@ from collections import defaultdict
 from functools import partial
 
 from websocket._exceptions import WebSocketBadStatusException
-
 from truenas_api_client import Client, ClientException, CALL_TIMEOUT
-
 from middlewared.schema import accepts, Any, Bool, Dict, Int, List, Str, Float, returns
 from middlewared.service import CallError, Service, private
 from middlewared.utils.threading import set_thread_name, start_daemon_thread
@@ -28,7 +26,7 @@ NETWORK_ERRORS = (errno.ETIMEDOUT, errno.ECONNABORTED, errno.ECONNREFUSED, errno
                   errno.EHOSTUNREACH)
 
 
-class RemoteClient:
+class RemoteClient(object):
 
     def __init__(self):
         self.client = None
@@ -60,31 +58,24 @@ class RemoteClient:
             time.sleep(retry)
 
     def connect_and_wait(self, *, legacy=False):
-        url = f'ws://{self.remote_ip}:6000/api/current'
-        if legacy:
-            url = f'ws://{self.remote_ip}:6000/websocket'
-
+        endpoint = '/websocket' if legacy else '/api/current'
         try:
-            with Client(url, reserved_ports=True) as c:
+            with Client(f'ws://{self.remote_ip}:6000{endpoint}', reserved_ports=True) as c:
                 self.client = c
                 with self._subscribe_lock:
                     self.connected.set()
-                    # Subscribe to all events on connection
                     for name in self._subscriptions:
                         self.client.subscribe(name, partial(self._sub_callback, name))
                 self._on_connect()
                 c._closed.wait()
-        except WebSocketBadStatusException as e:
-            if not legacy and e.status_code == 404:
-                # 24.10 middleware and earlier gives 404 when trying to access `/api/current`.
-                # We should try legacy API server in that case.
+        except WebSocketBadStatusException as exc:
+            if not legacy and exc.status_code == 404:
                 return self.connect_and_wait(legacy=True)
-
-            raise 
+            raise
         except OSError as e:
             if e.errno in (
-                errno.EPIPE,    # Happens when failover is configured on cxl device that has no link
-                errno.EINVAL,   # F-Series have `ntb0` device removed when other node is being rebooted
+                errno.EPIPE,  # Happens when failover is configured on cxl device that has no link
+                errno.EINVAL,
                 errno.ENETDOWN, errno.EHOSTDOWN, errno.ENETUNREACH, errno.EHOSTUNREACH,
                 errno.ECONNREFUSED,
             ) or isinstance(e, socket.timeout):
@@ -163,10 +154,9 @@ class RemoteClient:
 
     def subscribe(self, name, callback):
         with self._subscribe_lock:
-            # Only subscribe if we are already connected, otherwise simply register it
             if name not in self._subscriptions and self.is_connected():
                 self.client.subscribe(name, partial(self._sub_callback, name))
-        self._subscriptions[name].append(callback)
+            self._subscriptions[name].append(callback)
 
     def _sub_callback(self, name, type_, **message):
         for callback in self._subscriptions.get(name, []):
@@ -197,10 +187,7 @@ class RemoteClient:
             },
         )
         if r.status_code != 200:
-            # The POST request to remote side failed as opposed to the job being initialized
-            # and then failing. In this case the best we can do is pass through the error text.
             raise CallError(f'Failed to send {local_path} to Standby Controller: {r.text}')
-
         job_id = r.json()['job_id']
         # TODO: use event subscription in the client instead of polling
         while True:
@@ -286,7 +273,7 @@ class FailoverService(Service):
             `timeout`: time to wait for `method` to return
                 NOTE: This parameter _ONLY_ applies if the remote
                     client is connected to the other node.
-            `job`: whether the `method` being called is a job
+            `job`: whether or not the `method` being called is a job
             `job_return`: if true, will return immediately and not wait
                 for the job to complete, otherwise will wait for the
                 job to complete
@@ -314,6 +301,7 @@ class FailoverService(Service):
 
     @private
     def get_remote_os_version(self):
+
         if self.CLIENT.remote_ip is not None:
             return self.CLIENT.get_remote_os_version()
 

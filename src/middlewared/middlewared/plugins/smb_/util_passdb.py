@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
 # Utilities that wrap around samba's passdb.tdb file
 #
 # test coverage provided by src/middlewared/middlewared/pytest/unit/utils/test_passdb.py
@@ -67,7 +70,8 @@ RID_PREFIX = 'RID_'
 
 PASSDB_TDB_OPTIONS = TDBOptions(TDBPathType.CUSTOM, TDBDataType.BYTES)
 PASSDB_PATH = f'{SMBPath.PASSDB_DIR.path}/passdb.tdb'
-PASSDB_TIME_T_MAX = 2085923199  # observed in recent samba versions. Should be output of get_time_t_max()
+# Samba maps this on-disk uint32_t sentinel back to TIME_T_MAX on 64-bit hosts.
+PASSDB_TIME_T_MAX = 0x7FFFFFFF
 
 
 class PassdbMustReinit(Exception):
@@ -167,8 +171,8 @@ def _pack_samba_pascal_string(entry: str | bytes) -> bytes:
 
 def _unpack_pdb_bytes(entry_bytes: bytes) -> PDBEntry:
     """ This method unpacks a SAMU_BUFFER_FORMAT_V3 into PDBEntry object """
-    # first seven entries are various timestamps encoded as signed 32 bit int
-    times = PDBTimes(*unpack('<iiiiiii', entry_bytes[0:28]))
+    # Samba's SAMU_BUFFER_FORMAT_V4 stores these timestamps as uint32_t.
+    times = PDBTimes(*unpack('<IIIIIII', entry_bytes[0:28]))
     entry_bytes = entry_bytes[28:]
 
     # next are a series of pascal strings
@@ -230,7 +234,7 @@ def _pack_pdb_entry(entry: PDBEntry) -> bytes:
     or explicitly do not support the associated feature (such as lanman password)
     """
     data = pack(
-        '<iiiiiii',
+        '<IIIIIII',
         entry.times.logon,
         entry.times.logoff,
         entry.times.kickoff,

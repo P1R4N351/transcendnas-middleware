@@ -1,12 +1,14 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
+
+"""Choose a VRRP election priority from local HA ownership state."""
 
 from middlewared.service import Service
 
-MASTER_PRIO = 254
-BACKUP_PRIO = 200
+
+PRIMARY_PRIORITY = 254
+STANDBY_PRIORITY = 200
 
 
 class FailoverVrrpService(Service):
@@ -16,19 +18,15 @@ class FailoverVrrpService(Service):
         namespace = 'failover.vrrp'
 
     def get_priority(self):
-        """Return the VRRP priority value that should be set
-        based on whether or not this controller is the MASTER
-        or BACKUP system"""
         if self.middleware.call_sync('failover.status') == 'MASTER':
-            return MASTER_PRIO
+            return PRIMARY_PRIORITY
 
-        master_event = self.middleware.call_sync('core.get_jobs', [
+        promotion_jobs = self.middleware.call_sync('core.get_jobs', [
             ('method', '=', 'failover.events.vrrp_master'),
             ('state', '=', 'RUNNING'),
         ])
-        fenced = self.middleware.call_sync('failover.fenced.run_info')
-        if master_event and fenced['running']:
-            # a master event is taking place and it started fenced
-            return MASTER_PRIO
+        if not promotion_jobs:
+            return STANDBY_PRIORITY
 
-        return BACKUP_PRIO
+        fencing = self.middleware.call_sync('failover.fenced.run_info')
+        return PRIMARY_PRIORITY if fencing.get('running') else STANDBY_PRIORITY

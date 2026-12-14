@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import copy
 import functools
 import inspect
@@ -54,7 +58,7 @@ class BaseModel(PydanticBaseModel):
         warnings: bool | typing.Literal['none', 'warn', 'error'] = True,
         serialize_as_any: bool = False,
     ) -> dict[str, typing.Any]:
-        return self.__pydantic_serializer__.to_python(
+        result = self.__pydantic_serializer__.to_python(
             self,
             mode=mode,
             by_alias=by_alias,
@@ -69,6 +73,22 @@ class BaseModel(PydanticBaseModel):
             serialize_as_any=serialize_as_any,
             fallback=functools.partial(self._model_dump_fallback, context),
         )
+        # Pydantic 2.10 can return Secret instances without invoking fallback.
+        # Resolve them before a middleware result reaches the JSON-RPC encoder.
+        if context is not None and "expose_secrets" in context:
+            return self._resolve_secret_values(result, context)
+        return result
+
+    def _resolve_secret_values(self, value, context):
+        if isinstance(value, Secret):
+            return self._model_dump_fallback(context, value)
+        if isinstance(value, dict):
+            return {key: self._resolve_secret_values(item, context) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._resolve_secret_values(item, context) for item in value]
+        if isinstance(value, tuple):
+            return tuple(self._resolve_secret_values(item, context) for item in value)
+        return value
 
     def _model_dump_fallback(self, context, value):
         if isinstance(value, Secret):

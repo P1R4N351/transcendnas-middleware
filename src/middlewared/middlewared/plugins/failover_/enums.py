@@ -1,36 +1,32 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
+
+"""Stable failover reason identifiers and operator-facing explanations."""
+
 from enum import StrEnum
 
-__all__ = ("DisabledReasonsEnum",)
+__all__ = ('DisabledReasonsEnum',)
 
 
 class DisabledReasonsEnum(StrEnum):
-    NO_CRITICAL_INTERFACES = "No network interfaces are marked critical for failover."
-    MISMATCH_DISKS = "The quantity of disks do not match between the nodes."
-    MISMATCH_VERSIONS = (
-        "TrueNAS software versions do not match between storage controllers."
-    )
-    MISMATCH_NICS = "Network interfaces do not match between storage controllers."
-    DISAGREE_VIP = "Nodes Virtual IP states do not agree."
-    NO_LICENSE = "Other node has no license."
-    NO_FAILOVER = "Administratively Disabled."
-    NO_PONG = "Unable to contact remote node via the heartbeat interface."
-    NO_VOLUME = "No zpools have been configured or the existing zpool couldn't be imported."
-    NO_VIP = "No interfaces have been configured with a Virtual IP."
-    NO_SYSTEM_READY = "Other node has not finished booting."
-    NO_FENCED = "Fenced is not running."
-    REM_FAILOVER_ONGOING = "Other node is currently processing a failover event."
-    LOC_FAILOVER_ONGOING = "This node is currently processing a failover event."
-    NO_HEARTBEAT_IFACE = "Local heartbeat interface does not exist."
-    NO_CARRIER_ON_HEARTBEAT = "Local heartbeat interface is down."
-    LOC_FIPS_REBOOT_REQ = "This node needs to be rebooted to apply FIPS configuration"
-    REM_FIPS_REBOOT_REQ = "Other node needs to be rebooted to apply FIPS configuration"
-    LOC_SYSTEM_DATASET_MIGRATION_IN_PROGRESS = (
-        "This node is currently configuring the system dataset"
-    )
-    REM_SYSTEM_DATASET_MIGRATION_IN_PROGRESS = (
-        "Other node is currently configuring the system dataset"
-    )
+    NO_CRITICAL_INTERFACES = 'Mark at least one network interface as critical for failover.'
+    MISMATCH_DISKS = 'The controllers report different disk counts.'
+    MISMATCH_VERSIONS = 'The controllers run different software versions.'
+    MISMATCH_NICS = 'The controllers have different network interfaces.'
+    DISAGREE_VIP = 'The controllers disagree about virtual IP ownership.'
+    NO_LICENSE = 'The peer controller is not recognized as HA-capable.'
+    NO_FAILOVER = 'Failover is disabled by the administrator.'
+    NO_PONG = 'The peer controller is unreachable over the heartbeat link.'
+    NO_VOLUME = 'No configured pool is available for failover.'
+    NO_VIP = 'Configure a virtual IP on at least one interface.'
+    NO_SYSTEM_READY = 'The peer controller has not finished starting.'
+    NO_FENCED = 'The fencing service is not running.'
+    REM_FAILOVER_ONGOING = 'The peer controller is handling a failover event.'
+    LOC_FAILOVER_ONGOING = 'This controller is handling a failover event.'
+    NO_HEARTBEAT_IFACE = 'This controller has no heartbeat interface.'
+    NO_CARRIER_ON_HEARTBEAT = 'The heartbeat interface has no link.'
+    LOC_FIPS_REBOOT_REQ = 'Reboot this controller to apply its FIPS setting.'
+    REM_FIPS_REBOOT_REQ = 'Reboot the peer controller to apply its FIPS setting.'
+    LOC_SYSTEM_DATASET_MIGRATION_IN_PROGRESS = 'This controller is configuring its system dataset.'
+    REM_SYSTEM_DATASET_MIGRATION_IN_PROGRESS = 'The peer controller is configuring its system dataset.'

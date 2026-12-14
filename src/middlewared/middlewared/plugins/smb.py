@@ -206,7 +206,6 @@ class SMBService(ConfigService):
         else:
             self.middleware.call_sync('alert.oneshot_delete', 'SMBVeeamFastClone')
 
-        # ZFS SMB extensions are available in every Golden Gate edition.
         return generate_smb_conf_dict(
             ds_type,
             ds_config,
@@ -214,7 +213,6 @@ class SMBService(ConfigService):
             smb_shares,
             bind_ip_choices,
             idmap_config,
-            True,
             security_config,
         )
 

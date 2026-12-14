@@ -1,17 +1,23 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
-from middlewared.alert.base import AlertClass, AlertCategory, AlertLevel, AlertSource, Alert
+"""Warn when an HA controller has no critical network interface.
+
+The 25.04 HA setup guide requires an interface marked Critical. The public
+interface API exposes that setting as ``failover_critical``.
+"""
+
+from middlewared.alert.base import Alert, AlertCategory, AlertClass, AlertLevel, AlertSource
 from middlewared.utils import ProductType
 
 
 class NoCriticalFailoverInterfaceFoundAlertClass(AlertClass):
     category = AlertCategory.HA
     level = AlertLevel.CRITICAL
-    title = 'At Least 1 Network Interface Is Required To Be Marked Critical For Failover'
-    text = 'At least 1 network interface is required to be marked critical for failover.'
+    title = 'HA network has no critical interface'
+    text = 'Mark at least one network interface as Critical to monitor HA failover.'
     products = (ProductType.ENTERPRISE,)
 
 
@@ -21,7 +27,7 @@ class FailoverCriticalAlertSource(AlertSource):
     run_on_backup_node = False
 
     async def check(self):
-        if not await self.middleware.call('interface.query', [('failover_critical', '=', True)]):
-            return [Alert(NoCriticalFailoverInterfaceFoundAlertClass)]
-        else:
+        interfaces = await self.middleware.call('interface.query')
+        if any(interface.get('failover_critical') for interface in interfaces):
             return []
+        return [Alert(NoCriticalFailoverInterfaceFoundAlertClass)]

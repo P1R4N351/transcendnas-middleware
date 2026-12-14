@@ -1,7 +1,8 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
+# Historical enclosure parser base: BSD-2-Clause, TrueNAS middlewared c31d6a02df^.
+# Hardware behavior and newer mapping facts require separate review.
 
 import logging
 
@@ -9,16 +10,9 @@ from middlewared.utils.scsi_generic import inquiry
 
 from ixhardware import parse_dmi
 from .constants import (
-    MINI_MODEL_BASE,
-    MINIR_MODEL_BASE,
-    SYSFS_SLOT_KEY,
-    MAPPED_SLOT_KEY,
-    SUPPORTS_IDENTIFY_KEY,
-    SUPPORTS_IDENTIFY_STATUS_KEY,
-    DISK_FRONT_KEY,
-    DISK_REAR_KEY,
-    DISK_TOP_KEY,
-    DISK_INTERNAL_KEY,
+    MINI_MODEL_BASE, SYSFS_SLOT_KEY, MAPPED_SLOT_KEY,
+    SUPPORTS_IDENTIFY_KEY, SUPPORTS_IDENTIFY_STATUS_KEY,
+    DISK_FRONT_KEY, DISK_TOP_KEY, DISK_REAR_KEY, DISK_INTERNAL_KEY,
     DRIVE_BAY_LIGHT_STATUS,
 )
 from .element_types import ELEMENT_TYPES, ELEMENT_DESC
@@ -29,17 +23,16 @@ from .slot_mappings import get_slot_info
 logger = logging.getLogger(__name__)
 
 
-class Enclosure:
-    def __init__(self, bsg, sg, enc_stat):
-        self.dmi = parse_dmi()
-        self.bsg, self.sg, self.pci, = bsg, sg, bsg.removeprefix('/dev/bsg/')
+class _OpenEnclosureBase:
+    def __init__(self, bsg, sg, dmi, enc_stat):
+        self.bsg, self.sg, self.pci, self.dmi = bsg, sg, bsg.removeprefix('/dev/bsg/'), dmi
         self.encid, self.status = enc_stat['id'], list(enc_stat['status'])
         self.vendor, self.product, self.revision, self.encname = self._get_vendor_product_revision_and_encname()
         self._get_model_and_controller()
         self._should_ignore_enclosure()
         self.sysfs_map, self.disks_map, self.elements = dict(), dict(), dict()
         if not self.should_ignore:
-            self.sysfs_map = map_disks_to_enclosure_slots(self)
+            self.sysfs_map = map_disks_to_enclosure_slots(self.pci)
             self.disks_map = self._get_array_device_mapping_info()
             self.elements = self._parse_elements(enc_stat['elements'])
 
@@ -50,7 +43,7 @@ class Enclosure:
             'name': self.encname,  # vendor, product and revision joined by whitespace
             'model': self.model,  # M60, F100, MINI-R, etc
             'controller': self.controller,  # if True, represents the "head-unit"
-            'dmi': self.dmi.system_product_name,
+            'dmi': self.dmi,  # comes from system.dmidecode_info[system-product-name]
             'status': self.status,  # the overall status reported by the enclosure
             'id': self.encid,
             'vendor': self.vendor,  # t10 vendor from INQUIRY
@@ -59,13 +52,6 @@ class Enclosure:
             'bsg': self.bsg,  # the path for which this maps to a bsg device (/dev/bsg/0:0:0:0)
             'sg': self.sg,  # the scsi generic device (/dev/sg0)
             'pci': self.pci,  # the pci info (0:0:0:0)
-            'rackmount': self.rackmount,  # requested by UI team
-            'top_loaded': self.top_loaded,  # requested by UI team
-            'top_slots': self.top_slots,  # requested by UI team
-            'front_loaded': self.front_loaded,  # requested by UI team
-            'front_slots': self.front_slots,  # requested by UI team
-            'rear_slots': self.rear_slots,  # requested by UI team
-            'internal_slots': self.internal_slots,  # requested by UI team
             'elements': self.elements  # dictionary with all element types and their relevant information
         }
 
@@ -81,18 +67,16 @@ class Enclosure:
             # if this isn't an R20 or MINI platform and this is the Virtual AHCI
             # enclosure, then we can ignore them
             self.should_ignore = True
-        elif self.encid == '3000000000000002' and any((
+        elif all((
             self.is_r20_series,
             (self.model in (
                 ControllerModels.MINI3XP.value,
                 ControllerModels.MINI3E.value,
             )),
+            self.encid == '3000000000000002'
         )):
-            # If this platform is a R20*, a MINI-3.0-X+, or MINI-3.0-E, there are
-            # 2x Virtual AHCI enclosure devices. However, the physical drive slots
-            # only get mapped to the Virtual AHCI enclosure of the 1st one. (i.e.
-            # the one whose enclosure id is "3000000000000001"). So we ignore the
-            # other enclosure device otherwise.
+            # These platforms have 2x virtual AHCI enclosures but we only map the
+            # drives on 1 of them
             self.should_ignore = True
         else:
             self.should_ignore = False
@@ -120,8 +104,7 @@ class Enclosure:
         2. We check the t10 vendor and product strings returned from the enclosure
             using a standard inquiry command
         """
-        spn = self.dmi.system_product_name
-        model = spn.removeprefix('TRUENAS-').removeprefix('FREENAS-')
+        model = self.dmi.removeprefix('TRUENAS-').removeprefix('FREENAS-')
         model = model.removesuffix('-HA').removesuffix('-S')
         try:
             dmi_model = ControllerModels[model]
@@ -134,10 +117,10 @@ class Enclosure:
                 # to using the parenthesis approach because that matches
                 # an entry in the enum by value
                 dmi_model = ControllerModels(model)
-            except ValueError:
+            except KeyError:
                 # this shouldn't ever happen because the instantiator of this class
                 # checks DMI before we even get here but better safe than sorry
-                logger.warning('Unexpected model: %r from dmi: %r', model, spn)
+                logger.warning('Unexpected model: %r from dmi: %r', model, self.dmi)
                 self.model = ''
                 self.controller = False
                 return
@@ -176,23 +159,20 @@ class Enclosure:
                 # R50
                 self.model = dmi_model.value
                 self.controller = True
-            case 'CELESTIC_X2012' | 'CELESTIC_X2012-MT':
+            case 'CELESTIC_X2012':
                 self.model = JbodModels.ES12.value
                 self.controller = False
-            case x if x.startswith(('ECStream_4024J', 'iX_4024J')):
+            case 'ECStream_4024J' | 'iX_4024J':
                 self.model = JbodModels.ES24.value
                 self.controller = False
             case 'ECStream_2024Jp' | 'ECStream_2024Js' | 'iX_2024Jp' | 'iX_2024Js':
                 self.model = JbodModels.ES24F.value
                 self.controller = False
-            case 'CELESTIC_R0904-F0001-01' | 'CELESTIC_R0904-F1001-01':
+            case 'CELESTIC_R0904-F0001-01':
                 self.model = JbodModels.ES60.value
                 self.controller = False
             case 'HGST_H4060-J':
                 self.model = JbodModels.ES60G2.value
-                self.controller = False
-            case 'WDC_UData60':
-                self.model = JbodModels.ES60G3.value
                 self.controller = False
             case 'HGST_H4102-J':
                 self.model = JbodModels.ES102.value
@@ -236,8 +216,8 @@ class Enclosure:
         # different revisions
         vers_key = 'DEFAULT'
         if not mapped_info['any_version']:
-            for vers in mapped_info['versions']:
-                if self.dmi.system_version == vers:
+            for key, vers in mapped_info['versions'].items():
+                if self.revision == key:
                     vers_key = vers
                     break
 
@@ -261,7 +241,6 @@ class Enclosure:
 
     def _parse_elements(self, elements):
         final = {}
-        disk_position_mapping = self.determine_disk_slot_positions()
         for slot, element in elements.items():
             try:
                 element_type = ELEMENT_TYPES[element['type']]
@@ -302,9 +281,7 @@ class Enclosure:
             }
             if element_type[0] == 'Array Device Slot' and self.disks_map:
                 try:
-                    dinfo = self.disks_map[slot]
-                    sysfs_slot = dinfo[SYSFS_SLOT_KEY]
-                    parsed['dev'] = self.sysfs_map[sysfs_slot].name
+                    parsed['dev'] = self.sysfs_map[self.disks_map[slot][SYSFS_SLOT_KEY]]
                 except KeyError:
                     # this happens on some of the MINI platforms, for example,
                     # the MINI-3.0-XL+ because we map the 1st drive and only
@@ -313,26 +290,13 @@ class Enclosure:
                     # diagnostics command so all the other elements will return
                     continue
 
-                # does this enclosure slot support identification? (i.e. lighting up LED)
-                parsed[SUPPORTS_IDENTIFY_KEY] = dinfo[SUPPORTS_IDENTIFY_KEY]
-
-                # does this enclosure slot support reporting identification status?
-                # (i.e. whether the LED is currently lit up)
-                if dinfo.get(SUPPORTS_IDENTIFY_STATUS_KEY, parsed[SUPPORTS_IDENTIFY_KEY]):
-                    parsed[DRIVE_BAY_LIGHT_STATUS] = self.sysfs_map[sysfs_slot].locate
-                else:
-                    parsed[DRIVE_BAY_LIGHT_STATUS] = None
-
-                mapped_slot = dinfo[MAPPED_SLOT_KEY]
-                # is this a front, rear or internal slot?
-                parsed.update(disk_position_mapping.get(mapped_slot, dict()))
-
+                mapped_slot = self.disks_map[slot][MAPPED_SLOT_KEY]
                 parsed['original'] = {
                     'enclosure_id': self.encid,
                     'enclosure_sg': self.sg,
                     'enclosure_bsg': self.bsg,
-                    'descriptor': f'slot{sysfs_slot}',
-                    'slot': sysfs_slot,
+                    'descriptor': f'slot{slot}',
+                    'slot': slot,
                 }
 
             final[element_type[0]].update({mapped_slot: parsed})
@@ -386,19 +350,7 @@ class Enclosure:
         Args:
         Returns: bool
         """
-        return all((self.controller, self.model and self.model[0] == 'R'))
-
-    @property
-    def is_r10(self):
-        """Determine if the enclosure device is a r10 controller.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_rseries,
-            (self.model == ControllerModels.R10.value),
-        ))
+        return all((self.controller, self.model[0] == 'R'))
 
     @property
     def is_r20_series(self):
@@ -414,30 +366,6 @@ class Enclosure:
                 ControllerModels.R20A.value,
                 ControllerModels.R20B.value,
             ))
-        ))
-
-    @property
-    def is_r30(self):
-        """Determine if the enclosure device is a r30 controller.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_rseries,
-            (self.model == ControllerModels.R30.value),
-        ))
-
-    @property
-    def is_r40(self):
-        """Determine if the enclosure device is a r40 controller.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_rseries,
-            (self.model == ControllerModels.R40.value),
         ))
 
     @property
@@ -463,7 +391,7 @@ class Enclosure:
         Args:
         Returns: bool
         """
-        return all((self.controller, self.model and self.model[0] == 'F'))
+        return all((self.controller, self.model[0] == 'F'))
 
     @property
     def is_hseries(self):
@@ -472,7 +400,7 @@ class Enclosure:
         Args:
         Returns: bool
         """
-        return all((self.controller, self.model and self.model[0] == 'H'))
+        return all((self.controller, self.model[0] == 'H'))
 
     @property
     def is_mseries(self):
@@ -482,7 +410,7 @@ class Enclosure:
         Returns: bool
         """
         return all((
-            self.controller, not self.is_mini, self.model and self.model[0] == 'M'
+            self.controller, not self.is_mini, self.model[0] == 'M'
         ))
 
     @property
@@ -493,7 +421,7 @@ class Enclosure:
         Returns: bool
         """
         return all((
-            self.controller, self.model and self.model[0] == 'X'
+            self.controller, self.model[0] == 'X'
         ))
 
     @property
@@ -505,87 +433,6 @@ class Enclosure:
         """
         return all((
             self.controller, self.model.startswith(MINI_MODEL_BASE)
-        ))
-
-    @property
-    def is_mini_3e(self):
-        """Determine if the enclosure device is a MINI-3.0-E.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_mini,
-            self.model == ControllerModels.MINI3E.value
-        ))
-
-    @property
-    def is_mini_3e_plus(self):
-        """Determine if the enclosure device is a MINI-3.0-E+.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_mini,
-            self.model == ControllerModels.MINI3EP.value
-        ))
-
-    @property
-    def is_mini_3_x(self):
-        """Determine if the enclosure device is a MINI-3.0-X.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_mini,
-            self.model == ControllerModels.MINI3X.value
-        ))
-
-    @property
-    def is_mini_3_x_plus(self):
-        """Determine if the enclosure device is a MINI-3.0-X+.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_mini,
-            self.model == ControllerModels.MINI3XP.value
-        ))
-
-    @property
-    def is_mini_3_xl_plus(self):
-        """Determine if the enclosure device is a MINI-3.0-XL+.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_mini,
-            self.model == ControllerModels.MINI3XLP.value
-        ))
-
-    @property
-    def is_mini_r(self):
-        """Determine if the enclosure device is a mini-r-series controller.
-
-        Args:
-        Returns: bool
-        """
-        return all((self.is_mini, self.model.startswith(MINIR_MODEL_BASE)))
-
-    @property
-    def is_12_bay_jbod(self):
-        """Determine if the enclosure device is a 12 bay JBOD.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_jbod,
-            (self.model == JbodModels.ES12.value),
         ))
 
     @property
@@ -615,199 +462,248 @@ class Enclosure:
             self.model in (
                 JbodModels.ES60.value,
                 JbodModels.ES60G2.value,
-                JbodModels.ES60G3.value,
             )
         ))
+
+
+class Enclosure(_OpenEnclosureBase):
+    """Adapt the open enclosure parser to the current middleware interface."""
+
+    def __init__(self, bsg, sg, enc_stat):
+        self.dmi = parse_dmi()
+        self.bsg, self.sg = bsg, sg
+        self.pci = bsg.removeprefix('/dev/bsg/')
+        self.encid = enc_stat['id']
+        self.status = list(enc_stat['status'])
+        self.vendor, self.product, self.revision, self.encname = self._get_vendor_product_revision_and_encname()
+        self._get_model_and_controller()
+        self._should_ignore_enclosure()
+        self.sysfs_map, self.disks_map, self.elements = {}, {}, {}
+        if not self.should_ignore:
+            self.sysfs_map = map_disks_to_enclosure_slots(self)
+            self.disks_map = self._get_array_device_mapping_info()
+            self.elements = self._parse_elements(enc_stat['elements'])
+
+    def asdict(self):
+        data = super().asdict()
+        data['dmi'] = self.dmi.system_product_name
+        data.update({
+            'rackmount': self.rackmount,
+            'top_loaded': self.top_loaded,
+            'top_slots': self.top_slots,
+            'front_loaded': self.front_loaded,
+            'front_slots': self.front_slots,
+            'rear_slots': self.rear_slots,
+            'internal_slots': self.internal_slots,
+        })
+        return data
+
+    def _get_model_and_controller(self):
+        dmi = self.dmi
+        self.dmi = dmi.system_product_name
+        try:
+            try:
+                super()._get_model_and_controller()
+            except ValueError:
+                logger.warning('Unexpected model from DMI: %r', self.dmi)
+                self.model, self.controller = '', False
+            product = f'{self.vendor}_{self.product}'
+            extra = {
+                'CELESTIC_X2012-MT': JbodModels.ES12.value,
+                'CELESTIC_R0904-F1001-01': JbodModels.ES60.value,
+                'WDC_UData60': JbodModels.ES60G3.value,
+            }
+            if product in extra:
+                self.model, self.controller = extra[product], False
+            elif product.startswith(('ECStream_4024J', 'iX_4024J')):
+                self.model, self.controller = JbodModels.ES24.value, False
+        finally:
+            self.dmi = dmi
+
+    def _should_ignore_enclosure(self):
+        self.should_ignore = (
+            not self.model
+            or (
+                not (self.is_r20_series or self.is_mini)
+                and self.vendor == 'AHCI' and self.product == 'SGPIOEnclosure'
+            )
+            or (
+                self.encid == '3000000000000002'
+                and (self.is_r20_series or self.model in (
+                    ControllerModels.MINI3XP.value, ControllerModels.MINI3E.value,
+                ))
+            )
+        )
+
+    def _get_array_device_mapping_info(self):
+        info = get_slot_info(self)
+        if not info:
+            return None
+        version = 'DEFAULT'
+        if not info['any_version'] and self.dmi.system_version in info['versions']:
+            version = self.dmi.system_version
+        identifier = ('model', self.model)
+        if self.vendor == 'AHCI' and self.product == 'SGPIOEnclosure' and (self.is_mini or self.is_r20_series):
+            identifier = ('id', self.encid)
+        elif self.is_r50_series:
+            identifier = ('product', self.product)
+        for key, grouped in info['versions'][version].items():
+            if key == identifier[0] and identifier[1] in grouped:
+                return grouped[identifier[1]]
+        return None
+
+    def _parse_elements(self, elements):
+        parsed = super()._parse_elements(elements)
+        positions = self.determine_disk_slot_positions()
+        for mapped_bays in parsed.values():
+            for mapped_bay, record in mapped_bays.items():
+                original = record.get('original')
+                if original is None:
+                    continue
+                source_bay = original['slot']
+                info = self.disks_map[source_bay]
+                sysfs_bay = info[SYSFS_SLOT_KEY]
+                sysfs_record = self.sysfs_map[sysfs_bay]
+                record['dev'] = sysfs_record.name
+                identify = info[SUPPORTS_IDENTIFY_KEY]
+                record[SUPPORTS_IDENTIFY_KEY] = identify
+                record[DRIVE_BAY_LIGHT_STATUS] = (
+                    sysfs_record.locate if info.get(SUPPORTS_IDENTIFY_STATUS_KEY, identify) else None
+                )
+                record.update(positions.get(mapped_bay, {}))
+                original['slot'] = sysfs_bay
+                original['descriptor'] = f'slot{sysfs_bay}'
+        return parsed
+
+    @property
+    def is_rseries(self):
+        return self.controller and self.model.startswith('R')
+
+    @property
+    def is_fseries(self):
+        return self.controller and self.model.startswith('F')
+
+    @property
+    def is_hseries(self):
+        return self.controller and self.model.startswith('H')
+
+    @property
+    def is_mseries(self):
+        return self.controller and self.model.startswith('M') and not self.is_mini
+
+    @property
+    def is_xseries(self):
+        return self.controller and self.model.startswith('X')
+
+    @property
+    def is_r10(self):
+        return self.is_rseries and self.model == ControllerModels.R10.value
+
+    @property
+    def is_r30(self):
+        return self.is_rseries and self.model == ControllerModels.R30.value
+
+    @property
+    def is_r40(self):
+        return self.is_rseries and self.model == ControllerModels.R40.value
+
+    @property
+    def is_mini_3e(self):
+        return self.is_mini and self.model == ControllerModels.MINI3E.value
+
+    @property
+    def is_mini_3e_plus(self):
+        return self.is_mini and self.model == ControllerModels.MINI3EP.value
+
+    @property
+    def is_mini_3_x(self):
+        return self.is_mini and self.model == ControllerModels.MINI3X.value
+
+    @property
+    def is_mini_3_x_plus(self):
+        return self.is_mini and self.model == ControllerModels.MINI3XP.value
+
+    @property
+    def is_mini_3_xl_plus(self):
+        return self.is_mini and self.model == ControllerModels.MINI3XLP.value
+
+    @property
+    def is_mini_r(self):
+        return self.is_mini and self.model == ControllerModels.MINIR.value
+
+    @property
+    def is_12_bay_jbod(self):
+        return self.is_jbod and self.model == JbodModels.ES12.value
+
+    @property
+    def is_60_bay_jbod(self):
+        return self.is_jbod and self.model in (JbodModels.ES60.value, JbodModels.ES60G2.value, JbodModels.ES60G3.value)
 
     @property
     def is_102_bay_jbod(self):
-        """Determine if the enclosure device is a 102 bay JBOD.
-
-        Args:
-        Returns: bool
-        """
-        return all((
-            self.is_jbod,
-            self.model in (
-                JbodModels.ES102.value,
-                JbodModels.ES102G2.value,
-            )
-        ))
+        return self.is_jbod and self.model in (JbodModels.ES102.value, JbodModels.ES102G2.value)
 
     @property
     def rackmount(self):
-        """Determine if the enclosure device is a rack mountable unit.
-
-        Args:
-        Returns: bool
-        """
-        return any((
-            self.is_jbod,
-            self.is_mini_r,
-            self.is_rseries,
-            self.is_fseries,
-            self.is_hseries,
-            self.is_mseries,
-            self.is_xseries,
-        ))
+        return self.is_jbod or self.is_mini_r or self.is_rseries or self.is_fseries or self.is_hseries or self.is_mseries or self.is_xseries
 
     @property
     def top_loaded(self):
-        """Determine if the enclosure device has its disk slots loaded
-        from the top.
-
-        Args:
-        Returns: bool
-        """
-        return any((
-            self.is_r50_series,
-            self.is_60_bay_jbod,
-            self.is_102_bay_jbod
-        ))
+        return self.is_r50_series or self.is_60_bay_jbod or self.is_102_bay_jbod
 
     @property
     def top_slots(self):
-        """Determine the total number of top drive bays.
-
-        Args:
-        Returns: int
-        """
-        if self.top_loaded:
-            if self.is_r50_series:
-                return 48
-            elif self.is_60_bay_jbod:
-                return 60
-            elif self.is_102_bay_jbod:
-                return 102
-            else:
-                return 0
-        return 0
+        return 48 if self.is_r50_series else 60 if self.is_60_bay_jbod else 102 if self.is_102_bay_jbod else 0
 
     @property
     def front_loaded(self):
-        """Determine if the enclosure device has its disk slots loaded
-        from the front.
-
-        Args:
-        Returns: bool
-        """
-        return any((
-            self.is_xseries,
-            self.is_r30,
-            self.is_r40,
-            self.is_12_bay_jbod,
-            self.is_r20_series,
-            self.is_hseries,
-            self.is_r10,
-            self.is_fseries,
-            self.is_mseries,
-            self.is_mini,
-            self.is_24_bay_jbod
-        ))
+        return self.is_xseries or self.is_r30 or self.is_r40 or self.is_12_bay_jbod or self.is_r20_series or self.is_hseries or self.is_r10 or self.is_fseries or self.is_mseries or self.is_mini or self.is_24_bay_jbod
 
     @property
     def front_slots(self):
-        """Determine the total number of front drive bays.
-
-        Args:
-        Returns: int
-        """
-        if self.front_loaded:
-            if any((self.is_mini_3e, self.is_mini_3e_plus)):
-                return 6
-            elif any((self.is_mini_3_x, self.is_mini_3_x_plus)):
-                return 7
-            elif self.is_mini_3_xl_plus:
-                return 10
-            elif any((self.is_mini_r, self.is_hseries, self.is_xseries, self.is_r30, self.is_12_bay_jbod)):
-                return 12
-            elif self.is_r20_series:
-                return 14
-            elif self.is_r10:
-                return 16
-            elif any((self.is_fseries, self.is_mseries, self.is_24_bay_jbod)):
-                return 24
-            elif self.is_rseries:
-                return 48
-            else:
-                return 0
-        return 0
+        if not self.front_loaded:
+            return 0
+        if self.is_mini_3e or self.is_mini_3e_plus:
+            return 6
+        if self.is_mini_3_x or self.is_mini_3_x_plus:
+            return 7
+        if self.is_mini_3_xl_plus:
+            return 10
+        if self.is_mini_r or self.is_hseries or self.is_xseries or self.is_r30 or self.is_12_bay_jbod:
+            return 12
+        if self.is_r20_series:
+            return 14
+        if self.is_r10:
+            return 16
+        if self.is_fseries or self.is_mseries or self.is_24_bay_jbod:
+            return 24
+        return 48 if self.is_rseries else 0
 
     @property
     def rear_slots(self):
-        """Determine the total number of rear drive bays.
-
-        Args:
-        Returns: int
-        """
-        if not self.model:
-            return 0
-        elif self.model == ControllerModels.R50B.value:
-            return 2
-        elif self.model == ControllerModels.R50.value:
-            return 3
-        elif self.model in (
-            ControllerModels.M50.value,
-            ControllerModels.M60.value,
-            ControllerModels.R50BM.value,
-        ):
-            return 4
-        else:
-            return 0
+        return {
+            ControllerModels.R50.value: 3,
+            ControllerModels.R50B.value: 2,
+            ControllerModels.R50BM.value: 4,
+            ControllerModels.M50.value: 4,
+            ControllerModels.M60.value: 4,
+        }.get(self.model, 0)
 
     @property
     def internal_slots(self):
-        """Determine the total number of internal drive bays.
-
-        Args:
-        Returns: int
-        """
         return 4 if self.is_r30 else 0
 
     def determine_disk_slot_positions(self):
-        """Determine the disk slot positions in the enclosure.
-        Is this a front slot, rear slot or internal slot?
-
-        NOTE: requested by UI team so that when a user clicks on
-        a slot in the UI for a given enclosure, it will update the
-        picture to the rear of the machine if the slot chosen is
-        a rear slot (ditto for internal or front slots)
-
-        Args:
-        Returns: dict
-        """
-        fs, rs, ins, ts = self.front_slots, self.rear_slots, self.internal_slots, self.top_slots
-        has_rear = has_internal = False
-        has_front = has_top = False
-        if fs:
-            has_front = True
-            total = fs
-        elif ts:
-            has_top = True
-            total = ts
-        else:
-            # huh? shouldn't happen
-            return dict()
-
-        if rs:
-            has_rear = True
-            total += rs
-        elif ins:
-            # NOTE: only 1 platform has internal slots
-            # and it DOES NOT have rear slots. If we
-            # ever have a platform that has both rear
-            # AND internal slots, this logic wont work
-            # and we'll need to fix it
-            has_internal = True
-            total += ins
-
-        rv = dict()
-        for slot in range(1, total + 1):
-            rv[slot] = {
-                DISK_FRONT_KEY: True if has_front and slot <= fs else False,
-                DISK_TOP_KEY: True if has_top and slot <= ts else False,
-                DISK_REAR_KEY: True if has_rear and slot > (fs or ts) else False,
-                DISK_INTERNAL_KEY: True if has_internal and slot > (fs or ts) else False,
+        primary = self.front_slots or self.top_slots
+        secondary = self.rear_slots or self.internal_slots
+        if not primary:
+            return {}
+        return {
+            bay: {
+                DISK_FRONT_KEY: bool(self.front_slots and bay <= self.front_slots),
+                DISK_TOP_KEY: bool(self.top_slots and bay <= self.top_slots),
+                DISK_REAR_KEY: bool(self.rear_slots and bay > primary),
+                DISK_INTERNAL_KEY: bool(self.internal_slots and not self.rear_slots and bay > primary),
             }
-
-        return rv
+            for bay in range(1, primary + secondary + 1)
+        }

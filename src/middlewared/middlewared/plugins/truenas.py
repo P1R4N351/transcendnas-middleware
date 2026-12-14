@@ -1,5 +1,7 @@
-import errno
-import os
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 
 from ixhardware import TRUENAS_UNKNOWN, get_chassis_hardware
 
@@ -17,10 +19,6 @@ from middlewared.api.current import (
     TrueNASManagedByTruecommandArgs, TrueNASManagedByTruecommandResult
 )
 from middlewared.api import api_method
-
-EULA_FILE = '/usr/local/share/truenas/eula.html'
-EULA_PENDING_PATH = "/data/truenas-eula-pending"
-
 
 class TrueNASService(Service):
 
@@ -63,37 +61,32 @@ class TrueNASService(Service):
     @cli_private
     def get_eula(self):
         """
-        Returns the TrueNAS End-User License Agreement (EULA).
+        Legacy API compatibility. Return license information, not an EULA.
         """
-        try:
-            with open(EULA_FILE, 'r', encoding='utf8') as f:
-                return f.read()
-        except FileNotFoundError:
-            pass
+        return (
+            '<p>geNASis is an independent storage appliance project. Components are '
+            'distributed under their respective licenses. Consult the source license '
+            'files and installed package copyright notices for the applicable terms.</p>'
+        )
 
     @api_method(TrueNASIsEULAAcceptedArgs, TrueNASIsEULAAcceptedResult, roles=['READONLY_ADMIN'])
     @cli_private
     def is_eula_accepted(self):
         """
-        Returns whether the EULA is accepted or not.
+        Legacy API compatibility; no appliance-wide acceptance is required.
         """
-        return not os.path.exists(EULA_PENDING_PATH)
+        return True
 
     @api_method(TrueNASAcceptEULAArgs, TrueNASAcceptEULAResult, roles=['FULL_ADMIN'])
     def accept_eula(self):
         """
-        Accept TrueNAS EULA.
+        Legacy API compatibility.
         """
-        try:
-            os.unlink(EULA_PENDING_PATH)
-        except OSError as e:
-            if e.errno != errno.ENOENT:
-                raise
+        return None
 
     @private
     def unaccept_eula(self):
-        with open(EULA_PENDING_PATH, "w") as f:
-            os.fchmod(f.fileno(), 0o600)
+        return None
 
     @api_method(TrueNASIsProductionArgs, TrueNASIsProductionResult, roles=['READONLY_ADMIN'])
     async def is_production(self):

@@ -276,7 +276,6 @@ def generate_smb_conf_dict(
     smb_shares: list,
     smb_bind_choices: dict,
     idmap_settings: list,
-    enable_zfs_extensions: bool,
     security_config: dict[str, bool]
 ):
     guest_enabled = any(filter_list(smb_shares, [['guestok', '=', True]]))
@@ -585,8 +584,8 @@ def generate_smb_conf_dict(
     # The following parameters must come after processing includes in order to
     # prevent auxiliary parameters from overriding them
     smbconf.update({
-        'zfs_core:zfs_integrity_streams': enable_zfs_extensions,
-        'zfs_core:zfs_block_cloning': enable_zfs_extensions,
+        'zfs_core:zfs_integrity_streams': True,
+        'zfs_core:zfs_block_cloning': True,
         'registry shares': True,
         'include': 'registry',
         'SHARES': {}

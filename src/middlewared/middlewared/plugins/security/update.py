@@ -1,10 +1,13 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import subprocess
 
 from middlewared.api import api_method
 from middlewared.api.current import (
     SystemSecurityEntry, SystemSecurityUpdateArgs, SystemSecurityUpdateResult
 )
-from middlewared.plugins.failover_.enums import DisabledReasonsEnum
 from middlewared.plugins.system.reboot import RebootReason
 from middlewared.service import ConfigService, ValidationError, job, private
 import middlewared.sqlalchemy as sa
@@ -15,7 +18,6 @@ from middlewared.utils.security import (
     GPOS_STIG_PASSWORD_COMPLEXITY,
     GPOS_STIG_PASSWORD_REUSE_LIMIT,
     GPOS_STIG_PASSWORD_LENGTH,
-    ENTERPRISE_OPTIONS,
 )
 
 
@@ -194,27 +196,26 @@ class SystemSecurityService(ConfigService):
             )
 
     @private
-    async def validate(self, is_ha, new, ha_disabled_reasons):
+    async def validate(self, is_ha, old, new, ha_disabled_reasons):
         schema = 'system_security_update.enable_fips'
 
-        if not await self.middleware.call('system.security.info.fips_available'):
-            for key in new.keys():
-                if key not in ENTERPRISE_OPTIONS or not new[key]:
-                    continue
-
-                raise ValidationError(
-                    f'system_security_update.{key}',
-                    'This feature can only be enabled on licensed iX enterprise systems. '
-                    'Please contact iX sales for more information.'
-                )
+        if new['enable_fips'] and not old['enable_fips'] and not await self.middleware.call(
+            'system.security.info.fips_available'
+        ):
+            raise ValidationError(
+                'system_security_update.enable_fips',
+                'The OpenSSL FIPS provider is unavailable on this system.'
+            )
 
         if is_ha and ha_disabled_reasons:
             bad_reasons = set(ha_disabled_reasons) - {
-                DisabledReasonsEnum.LOC_FIPS_REBOOT_REQ.name,
-                DisabledReasonsEnum.REM_FIPS_REBOOT_REQ.name,
+                'LOC_FIPS_REBOOT_REQ',
+                'REM_FIPS_REBOOT_REQ',
             }
             if bad_reasons:
-                formatted = '\n'.join([DisabledReasonsEnum[i].value for i in bad_reasons])
+                # The reason codes are supplied by failover. Keep the safety
+                # check independent of the separately licensed HA enum module.
+                formatted = '\n'.join(sorted(bad_reasons))
                 raise ValidationError(
                     schema,
                     f'Security settings cannot be updated while HA is in an unhealthy state: ({formatted})'
@@ -316,9 +317,7 @@ class SystemSecurityService(ConfigService):
         """
         Update System Security Service Configuration.
 
-        This method is used to change the FIPS, STIG, and local account
-        policies for TrueNAS Enterprise. These features are not
-        available in community editions of TrueNAS.
+        Change the FIPS, STIG compatibility, and local account policies.
         """
         is_ha = await self.middleware.call('failover.licensed')
         reasons = await self.middleware.call('failover.disabled.reasons')
@@ -331,7 +330,7 @@ class SystemSecurityService(ConfigService):
         if new == old:
             return new
 
-        await self.validate(is_ha, new, reasons)
+        await self.validate(is_ha, old, new, reasons)
 
         must_update_account_policy = await self.validate_password_security(old, new)
 

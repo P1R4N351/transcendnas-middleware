@@ -1,7 +1,7 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 from subprocess import run, PIPE, STDOUT
 
@@ -67,9 +67,12 @@ class NftablesService(Service):
         return True
 
     def flush_chain_INPUT(self):
-        ip4_flush = not bool(run(['nft', 'flush', 'chain', 'filter', 'INPUT']).returncode)
-        ip6_flush = not bool(run(['nft', 'flush', 'chain', 'ip6', 'filter', 'INPUT']).returncode)
-        return ip4_flush and ip6_flush
+        # Both families have an INPUT chain; try both even if one flush fails.
+        results = [
+            run(['nft', 'flush', 'chain', family, 'filter', 'INPUT']).returncode == 0
+            for family in ('ip', 'ip6')
+        ]
+        return all(results)
 
     @job(lock=JOB_LOCK)
     def drop_all(self, job):

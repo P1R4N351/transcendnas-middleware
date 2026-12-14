@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 # Various low-level functions related to utmp. These are blocking under a global lock due to
 # thread-safety concerns.
 
@@ -12,14 +16,15 @@ from .constants import (
     UT_HOSTSIZE,
 )
 
-from dataclasses import asdict, dataclass
-from datetime import datetime, UTC
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timedelta, UTC
 from ipaddress import IPv4Address, IPv6Address
 from middlewared.utils import filter_list
 from middlewared.utils.auth import get_login_uid, AUID_UNSET, AUID_FAULTED
 from middlewared.utils.nss.pwd import getpwuid
 from socket import ntohl
 from threading import RLock  # Generally utmp operations are MT-UNSAFE and race prone
+from .wtmpdb import DEFAULT_DATABASE, USER_PROCESS as WTMPDB_USER_PROCESS, WtmpDb
 
 
 __all__ = [
@@ -29,6 +34,8 @@ __all__ = [
 
 libc = ctypes.CDLL('libc.so.6', use_errno=True)
 UTMP_LOCK = RLock()
+LEGACY_UTMP_LAST_SECOND = (1 << 31) - 1
+FUTURE_SESSIONS = {}
 
 
 class MiddlewareTTYName(enum.StrEnum):
@@ -110,7 +117,10 @@ class PyUtmpEntry:
 
     def to_ctype(self):
         """ Convert dataclass into ctypes StructUtmp for login / logout calls """
-        tv_sec = int(self.ut_tv.timestamp())
+        # glibc's utmp ABI has a signed 32-bit timestamp even on amd64. Keep
+        # its record as a session-occupancy marker after the rollover; the
+        # actual login and logout times are recorded in wtmpdb instead.
+        tv_sec = min(int(self.ut_tv.timestamp()), LEGACY_UTMP_LAST_SECOND)
         ut_exit = self.ut_exit or PyUtmpExit(0, 0)
         # Pack up until address
         packed = struct.pack(
@@ -267,8 +277,17 @@ def __parse_utmp_entry(entry: StructUtmp) -> PyUtmpEntry:
     )
 
 
-def __extend_utmp_entry(entry: StructUtmp) -> dict:
+def __extend_utmp_entry(entry: StructUtmp, future_time: bool = False, durable_futures=None) -> dict:
     data = asdict(entry)
+    future = FUTURE_SESSIONS.get(data['ut_line']) if future_time else None
+    if future is not None:
+        data['ut_tv'] = future[0].ut_tv
+    elif (durable_futures and data['ut_type'] is PyUtmpType.USER_PROCESS and
+          data['ut_tv'] is not None and int(data['ut_tv'].timestamp()) == LEGACY_UTMP_LAST_SECOND):
+        row = durable_futures.get(data['ut_line'])
+        if (row and data['ut_user'] and data['ut_host'] and row['User'] and row['RemoteHost'] and
+                row['User'].startswith(data['ut_user']) and row['RemoteHost'].startswith(data['ut_host'])):
+            data['ut_tv'] = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(microseconds=int(row['Login']))
     if data['ut_type'] is PyUtmpType.USER_PROCESS:
         # Some NSS backends may provide usernames that are greater than 32 characters
         # in length. This means we should grab the loginuid for active processes and
@@ -305,9 +324,31 @@ def iter_utent(file: LoginFile):
             __endutent()
 
 
+def __durable_future_sessions():
+    if not os.path.exists(DEFAULT_DATABASE):
+        return {}
+
+    latest = {}
+    for row in WtmpDb().read_all():
+        if row['Type'] != str(WTMPDB_USER_PROCESS) or row['Service'] != 'genasis-middleware':
+            continue
+        login_usecs = int(row['Login'])
+        if login_usecs <= LEGACY_UTMP_LAST_SECOND * 1_000_000:
+            continue
+        tty = row['TTY']
+        if tty not in latest or login_usecs > int(latest[tty]['Login']):
+            latest[tty] = row
+    return {tty: row for tty, row in latest.items() if row['Logout'] is None}
+
+
 def __iter_expanded_utent(file: LoginFile):
+    durable_futures = None
     for entry in iter_utent(file):
-        yield __extend_utmp_entry(entry)
+        if (file is LoginFile.UTMP and entry.ut_type is PyUtmpType.USER_PROCESS and
+                entry.ut_line not in FUTURE_SESSIONS and entry.ut_tv is not None and
+                int(entry.ut_tv.timestamp()) == LEGACY_UTMP_LAST_SECOND and durable_futures is None):
+            durable_futures = __durable_future_sessions()
+        yield __extend_utmp_entry(entry, file is LoginFile.UTMP, durable_futures)
 
 
 def utmp_query(filters: list | None = None, options: dict | None = None) -> list:
@@ -316,8 +357,35 @@ def utmp_query(filters: list | None = None, options: dict | None = None) -> list
 
 
 def wtmp_query(filters: list | None = None, options: dict | None = None) -> list:
-    """ Use query-filters and query-options to iterate /var/log/wtmp """
-    return filter_list(__iter_expanded_utent(LoginFile.WTMP), filters or [], options or {})
+    """Query legacy wtmp plus post-2038 middleware history from wtmpdb."""
+    records = list(__iter_expanded_utent(LoginFile.WTMP))
+    if os.path.exists(DEFAULT_DATABASE):
+        epoch = datetime(1970, 1, 1, tzinfo=UTC)
+        for row in WtmpDb().read_all():
+            if row['Type'] != str(WTMPDB_USER_PROCESS) or row['Service'] != 'genasis-middleware':
+                continue
+            login_usecs = int(row['Login'])
+            if login_usecs <= LEGACY_UTMP_LAST_SECOND * 1_000_000:
+                continue
+            base = {
+                'ut_pid': None, 'ut_line': row['TTY'], 'ut_id': '',
+                'ut_exit': None, 'ut_session': 0, 'ut_addr': None,
+                'loginuid': None, 'passwd': None,
+            }
+            records.append(base | {
+                'ut_type': PyUtmpType.USER_PROCESS, 'ut_type_str': 'USER_PROCESS',
+                'ut_user': row['User'], 'ut_host': row['RemoteHost'],
+                'ut_tv': epoch + timedelta(microseconds=login_usecs),
+            })
+            if row['Logout'] is not None:
+                records.append(base | {
+                    'ut_type': PyUtmpType.DEAD_PROCESS, 'ut_type_str': 'DEAD_PROCESS',
+                    'ut_user': None, 'ut_host': None,
+                    'ut_exit': asdict(PyUtmpExit(0, 0)),
+                    'ut_tv': epoch + timedelta(microseconds=int(row['Logout'])),
+                })
+    records.sort(key=lambda record: record['ut_tv'] or datetime.min.replace(tzinfo=UTC))
+    return filter_list(records, filters or [], options or {})
 
 
 def __pututline_file(file: LoginFile, entry: StructUtmp) -> None:
@@ -344,8 +412,20 @@ def login(entry: PyUtmpEntry):
     We are using putent(3) rather than login(3) because the latter tries to resolve to
     tty and will in the end only write to the wtmp file.
     """
-    utmp_entry = entry.to_ctype()
     with UTMP_LOCK:
+        if int(entry.ut_tv.timestamp()) > LEGACY_UTMP_LAST_SECOND:
+            if entry.ut_line in FUTURE_SESSIONS:
+                raise RuntimeError(f'Duplicate middleware session: {entry.ut_line}')
+            row = WtmpDb().login(entry.ut_user, entry.ut_tv, entry.ut_line, entry.ut_host, 'genasis-middleware')
+            try:
+                __pututline_file(LoginFile.UTMP, entry.to_ctype())
+            except Exception:
+                WtmpDb().logout(row, datetime.now(UTC))
+                raise
+            FUTURE_SESSIONS[entry.ut_line] = (entry, row)
+            return
+
+        utmp_entry = entry.to_ctype()
         __pututline_file(LoginFile.UTMP, utmp_entry)
         __pututline_file(LoginFile.WTMP, utmp_entry)
 
@@ -355,4 +435,12 @@ def logout(to_remove: PyUtmpEntry):
 
     assert to_remove.ut_type == PyUtmpType.USER_PROCESS
     with UTMP_LOCK:
+        future = FUTURE_SESSIONS.get(to_remove.ut_line)
+        if future is not None:
+            WtmpDb().logout(future[1], datetime.now(UTC))
+            dead = replace(to_remove, ut_type=PyUtmpType.DEAD_PROCESS, ut_user='', ut_host='',
+                           ut_tv=datetime.now(UTC))
+            __pututline_file(LoginFile.UTMP, dead.to_ctype())
+            del FUTURE_SESSIONS[to_remove.ut_line]
+            return
         __logout(to_remove.ut_line.encode())

@@ -1,6 +1,10 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from middlewared.alert.base import Alert, AlertCategory, AlertClass, AlertLevel, AlertSource
 from middlewared.alert.schedule import CrontabSchedule
-from middlewared.utils import ProductType
 from middlewared.utils.audit import UNAUTHENTICATED
 from time import time
 
@@ -15,9 +19,8 @@ class AdminSessionAlertClass(AlertClass):
     text = (
         "The root or default system administrator account was used to authenticate "
         "to the UI / API %(count)d times in the last 24 hours:\n%(sessions)s.\n"
-        "To improve security, create one or more administrator accounts (see "
-        "[documentation](https://www.truenas.com/docs/scale/scaletutorials/credentials/adminroles/)) "
-        "with unique usernames and passwords and disable password access for default "
+        "To improve security, create one or more administrator accounts with unique "
+        "usernames and passwords and disable password access for default "
         "administrator accounts (**root**, **admin**, or **truenas_admin**)."
     )
 
@@ -42,7 +45,6 @@ def audit_entry_to_msg(entry):
 class AdminSessionAlertSource(AlertSource):
     schedule = CrontabSchedule(hour=1)  # every 24 hours
     run_on_backup_node = True
-    products = (ProductType.ENTERPRISE,)
 
     async def check(self):
         now = int(time())

@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from random import uniform
 from subprocess import run
 from time import sleep
@@ -36,7 +40,10 @@ class IpmiSensorsService(Service):
         if not self.middleware.call_sync('ipmi.is_loaded'):
             return rv, reread
 
-        mseries = self.middleware.call_sync('failover.hardware') == 'ECHOWARP'
+        product = self.middleware.call_sync('system.dmidecode_info').get('system-product-name') or ''
+        # The Mini family also starts with TRUENAS-M but has no HA peer
+        # contending for the PSU's PMBus sensor.
+        mseries = product.startswith('TRUENAS-M') and not product.startswith('TRUENAS-MINI')
         for line in filter(lambda x: x, get_sensors_data()):
             if (values := line.split(',')) and len(values) == 13:
                 sensor = {

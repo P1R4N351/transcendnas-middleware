@@ -141,6 +141,7 @@ class RDMAService(Service):
 
     @api_method(RdmaCapableProtocolsArgs, RdmaCapableProtocolsResult, roles=['NETWORK_INTERFACE_READ'])
     async def capable_protocols(self):
+        result = []
         if await self.middleware.call('rdma.get_link_choices', True):
-            return [RDMAprotocols.NFS.value, RDMAprotocols.ISER.value]
-        return []
+            result.extend([RDMAprotocols.NFS.value, RDMAprotocols.ISER.value])
+        return result

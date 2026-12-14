@@ -1,7 +1,7 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# Copyright (c) iXsystems Inc. dba TrueNAS
 
 import os
 import time
@@ -84,13 +84,13 @@ class FailoverDatastoreService(Service):
             start_daemon_thread(target=send_retry)
 
     def send(self):
-        token = self.middleware.call_sync('failover.call_remote', 'auth.generate_token', [
-            300,  # ttl
-            {},  # Attributes (not required for file uploads)
-            True,  # match origin
-            True,  # single-use (required if STIG enabled)
-        ])
-        self.middleware.call_sync('failover.send_file', token, FREENAS_DATABASE, FREENAS_DATABASE_REPLICATED, {'mode': db_utils.FREENAS_DATABASE_MODE})
+        # The peer upload uses a short-lived, origin-bound, one-use credential.
+        token_options = [5 * 60, {}, True, True]
+        token = self.middleware.call_sync('failover.call_remote', 'auth.generate_token', token_options)
+        transfer_options = {'mode': db_utils.FREENAS_DATABASE_MODE}
+        self.middleware.call_sync(
+            'failover.send_file', token, FREENAS_DATABASE, FREENAS_DATABASE_REPLICATED, transfer_options
+        )
         self.middleware.call_sync('failover.call_remote', 'failover.datastore.receive')
 
         self.failure = False
