@@ -1,3 +1,7 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:License=BSD-2-Clause
+## AI-NOTICE:Project=genasis
+## AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 <%
     from middlewared.plugins.reporting.netdata.utils import NETDATA_PORT, NETDATA_UPDATE_EVERY
 
@@ -39,6 +43,7 @@
 	access = off
 
 [plugins]
+	python.d = yes
 	proc = yes
 	diskspace = no
 	cgroups = yes
