@@ -61,6 +61,8 @@ class SystemService(Service):
     async def feature_enabled(self, name):
         if name == 'DEDUP':
             return True
+        if name == 'FIBRECHANNEL':
+            return await self.middleware.call('fc.capable')
         if name == 'VM':
             return await self.middleware.call('vm.supports_virtualization')
         return False
