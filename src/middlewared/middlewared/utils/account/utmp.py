@@ -277,11 +277,17 @@ def __parse_utmp_entry(entry: StructUtmp) -> PyUtmpEntry:
     )
 
 
-def __extend_utmp_entry(entry: StructUtmp, future_time: bool = False) -> dict:
+def __extend_utmp_entry(entry: StructUtmp, future_time: bool = False, durable_futures=None) -> dict:
     data = asdict(entry)
     future = FUTURE_SESSIONS.get(data['ut_line']) if future_time else None
     if future is not None:
         data['ut_tv'] = future[0].ut_tv
+    elif (durable_futures and data['ut_type'] is PyUtmpType.USER_PROCESS and
+          data['ut_tv'] is not None and int(data['ut_tv'].timestamp()) == LEGACY_UTMP_LAST_SECOND):
+        row = durable_futures.get(data['ut_line'])
+        if (row and data['ut_user'] and data['ut_host'] and row['User'] and row['RemoteHost'] and
+                row['User'].startswith(data['ut_user']) and row['RemoteHost'].startswith(data['ut_host'])):
+            data['ut_tv'] = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(microseconds=int(row['Login']))
     if data['ut_type'] is PyUtmpType.USER_PROCESS:
         # Some NSS backends may provide usernames that are greater than 32 characters
         # in length. This means we should grab the loginuid for active processes and
@@ -318,9 +324,31 @@ def iter_utent(file: LoginFile):
             __endutent()
 
 
+def __durable_future_sessions():
+    if not os.path.exists(DEFAULT_DATABASE):
+        return {}
+
+    latest = {}
+    for row in WtmpDb().read_all():
+        if row['Type'] != str(WTMPDB_USER_PROCESS) or row['Service'] != 'genasis-middleware':
+            continue
+        login_usecs = int(row['Login'])
+        if login_usecs <= LEGACY_UTMP_LAST_SECOND * 1_000_000:
+            continue
+        tty = row['TTY']
+        if tty not in latest or login_usecs > int(latest[tty]['Login']):
+            latest[tty] = row
+    return {tty: row for tty, row in latest.items() if row['Logout'] is None}
+
+
 def __iter_expanded_utent(file: LoginFile):
+    durable_futures = None
     for entry in iter_utent(file):
-        yield __extend_utmp_entry(entry, file is LoginFile.UTMP)
+        if (file is LoginFile.UTMP and entry.ut_type is PyUtmpType.USER_PROCESS and
+                entry.ut_line not in FUTURE_SESSIONS and entry.ut_tv is not None and
+                int(entry.ut_tv.timestamp()) == LEGACY_UTMP_LAST_SECOND and durable_futures is None):
+            durable_futures = __durable_future_sessions()
+        yield __extend_utmp_entry(entry, file is LoginFile.UTMP, durable_futures)
 
 
 def utmp_query(filters: list | None = None, options: dict | None = None) -> list:

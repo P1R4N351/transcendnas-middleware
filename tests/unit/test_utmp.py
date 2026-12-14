@@ -176,6 +176,37 @@ def test__future_login_uses_64_bit_history_and_remains_queryable(monkeypatch):
     assert entry.ut_line not in utmp.FUTURE_SESSIONS
 
 
+def test__future_login_time_recovers_after_session_cache_reset(monkeypatch, tmp_path):
+    """A middleware restart must not change a surviving utmp marker's displayed time."""
+    instant = datetime(2040, 1, 1, 0, 0, 0, 123457, tzinfo=UTC)
+    entry = utmp.PyUtmpEntry(**(
+        DEFAULT_UTMP_ENTRY | {
+            'ut_line': f'ws/{uuid.uuid4().int % 900000 + 100000}',
+            'ut_tv': instant,
+        }
+    ))
+    marker = utmp.__parse_utmp_entry(ctypes.pointer(entry.to_ctype()))
+    database = tmp_path / 'wtmp.db'
+    database.touch()
+    monkeypatch.setattr(utmp, 'DEFAULT_DATABASE', str(database))
+    monkeypatch.setattr(utmp, 'iter_utent', lambda file: iter([marker]))
+    monkeypatch.setattr(utmp, 'get_login_uid', lambda pid: AUID_UNSET)
+
+    class FutureLedger:
+        def read_all(self):
+            return [{
+                'Type': '3', 'Service': 'genasis-middleware', 'User': entry.ut_user,
+                'TTY': entry.ut_line, 'RemoteHost': entry.ut_host,
+                'Login': str(int(instant.timestamp()) * 1_000_000 + instant.microsecond),
+                'Logout': None,
+            }]
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    utmp.FUTURE_SESSIONS.pop(entry.ut_line, None)
+    recovered = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+    assert recovered['ut_tv'] == instant
+
+
 def test__future_login_legacy_marker_round_trip_in_temporary_utmp(monkeypatch, tmp_path):
     """Exercise glibc's real utmp read/write path without touching system accounting."""
     temporary_utmp = tmp_path / 'utmp'
