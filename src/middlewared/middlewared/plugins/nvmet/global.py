@@ -248,7 +248,7 @@ class NVMetGlobalService(SystemServiceService, NVMetStandbyMixin):
         if not service['enable'] or service['state'] == 'RUNNING':
             return
 
-        if await self.middleware.call('failover.licensed'):
+        if await self.middleware.call('failover.licensed') and not await self.ana_active():
             return
 
         await self.middleware.call('nvmet.global.start')

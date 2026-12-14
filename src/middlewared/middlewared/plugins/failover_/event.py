@@ -371,6 +371,17 @@ class FailoverEventsService(Service):
             raise AllZpoolsFailedToImport()
         return len(failures)
 
+    def quiesce_nvmet_for_backup(self):
+        if not self.run_call('nvmet.global.running'):
+            return
+        if self.run_call('nvmet.global.ana_active') and self.run_call('failover.status') == 'BACKUP':
+            try:
+                self.run_call('etc.generate', 'nvmet')
+                return
+            except Exception:
+                logger.exception('Could not render standby NVMe ANA state; stopping target')
+        self.run_call('service.stop', 'nvmet', self.HA_PROPAGATE)
+
     @job(lock=FAILOVER_LOCK_NAME)
     def vrrp_master(self, job, fobj, ifname, event):
         job.set_progress(None, description='ELECTING')
@@ -471,6 +482,7 @@ class FailoverEventsService(Service):
             logger.error('Unable to close HA firewall: %r', firewall.error)
         self.run_call('vrrpthread.pause_events')
         self.run_call('service.stop', 'keepalived', self.HA_PROPAGATE)
+        self.quiesce_nvmet_for_backup()
 
         try:
             with open(WATCHDOG_ALERT_FILE, 'w') as handle:
