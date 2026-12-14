@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import textwrap
 import pathlib
+import re
 
 SYSTEM_UPGRADE_REBOOT_REASON = 'System upgrade'
 
@@ -66,10 +67,51 @@ def compare_trains(t1, t2):
             return CompareTrainsResult.NIGHTLY_DOWNGRADE
 
     if v1[0] != v2[0]:
-        if v1[0] > v2[0]:
+        if tuple(map(int, v1[0].split('.'))) > tuple(map(int, v2[0].split('.'))):
             return CompareTrainsResult.MAJOR_DOWNGRADE
         else:
             return CompareTrainsResult.MAJOR_UPGRADE
+
+
+def auto_update_trains(trains_data, profile):
+    """Consider newer trains through the next stable train, then the current train."""
+    current = trains_data['current_train']
+    raw_trains = trains_data['trains']
+    valid_train = re.compile(r'genasis-[0-9]+\.[0-9]+-[A-Za-z0-9_-]+').fullmatch
+    if not valid_train(current) or current not in raw_trains:
+        # A feed missing the installed train cannot establish a safe stable boundary.
+        return []
+
+    def order(name):
+        version, channel = parse_train_name(name)
+        return tuple(map(int, version.split('.'))), raw_trains[name].get('stable', True), channel
+
+    candidates = []
+    for name, metadata in raw_trains.items():
+        if not valid_train(name) or not isinstance(metadata, dict):
+            continue
+        try:
+            relation = compare_trains(current, name)
+            order(name)
+        except (ValueError, TypeError):
+            continue
+        if relation not in BAD_UPGRADES:
+            candidates.append(name)
+
+    candidates.sort(key=order)
+    if current not in candidates:
+        return []
+    future = []
+    for name in candidates[candidates.index(current) + 1:]:
+        metadata = raw_trains[name]
+        if name not in trains_data['trains_redirection'] and profile_allows(metadata.get('profile'), profile):
+            future.append(name)
+        if metadata.get('stable', True):
+            break
+    future.reverse()
+    if profile_allows(raw_trains[current].get('profile'), profile):
+        future.append(current)
+    return future
 
 
 class UpdateModel(sa.Model):
@@ -182,6 +224,19 @@ class UpdateService(Service):
             'selected': selected,
         }
 
+    @private
+    def get_auto_update(self):
+        if not scale_update_server():
+            return self.middleware.call_sync('update.check_train', self.get_trains()['selected'])
+        self.middleware.call_sync('network.general.will_perform_activity', 'update')
+        data = self.middleware.call_sync('datastore.config', 'system.update')
+        trains_data = self.middleware.call_sync('update.get_trains_data')
+        for train in auto_update_trains(trains_data, data['upd_profile']):
+            result = self.middleware.call_sync('update.check_train', train)
+            if result['status'] == 'AVAILABLE':
+                return result
+        return {'status': 'UNAVAILABLE'}
+
     @accepts(Str('train', empty=False), roles=['SYSTEM_UPDATE_WRITE'])
     def set_train(self, train):
         """
@@ -278,7 +333,7 @@ class UpdateService(Service):
         trains = self.middleware.call_sync('update.get_trains')
         train = (attrs or {}).get('train')
         if not train:
-            train = trains['selected']
+            return self.middleware.call_sync('update.get_auto_update')
         elif train not in trains['trains']:
             raise CallError('Invalid train name.', errno.ENOENT)
 
@@ -330,7 +385,10 @@ class UpdateService(Service):
                 await self.middleware.run_in_thread(self.__set_train, attrs['train'], trains)
                 train = attrs['train']
             else:
-                train = trains['selected']
+                available = await self.middleware.call('update.get_auto_update')
+                if available['status'] != 'AVAILABLE':
+                    raise CallError('No update available')
+                train = available['train']
 
             update = await self.middleware.call('update.download_update', job, train, location, 50)
             if not update:
@@ -349,9 +407,12 @@ class UpdateService(Service):
     @job(lock='updatedownload')
     def download(self, job):
         """
-        Download updates using selected train.
+        Download the newest eligible update through the next stable train.
         """
-        train = self.middleware.call_sync('update.get_trains')['selected']
+        available = self.middleware.call_sync('update.get_auto_update')
+        if available['status'] != 'AVAILABLE':
+            return False
+        train = available['train']
         location = self.middleware.call_sync('update.get_update_location')
 
         return self.middleware.call_sync('update.download_update', job, train, location, 100)
