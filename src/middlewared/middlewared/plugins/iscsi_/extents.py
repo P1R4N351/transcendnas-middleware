@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import hashlib
 import os
 import pathlib
@@ -344,6 +348,12 @@ class iSCSITargetExtentService(SharingService):
 
             if not disk.startswith('zvol/'):
                 verrors.add(f'{schema_name}.disk', 'Disk name must start with "zvol/"')
+                raise verrors
+
+            if namespaces := self.middleware.call_sync('nvmet.namespace.query', [['device_path', '=', disk]]):
+                ns = namespaces[0]
+                verrors.add(f'{schema_name}.disk',
+                            f'Disk currently in use by NVMe-oF subsystem {ns["subsys"]["nvmet_subsys_name"]} NSID {ns["nsid"]}')
                 raise verrors
 
             device = os.path.join('/dev', disk)

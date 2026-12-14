@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from .cifs import CIFSService
 from .docker import DockerService
 from .ftp import FTPService
@@ -30,6 +34,7 @@ from .pseudo.misc import (
     NetworkGeneralService,
     NfsMountdService,
     NtpdService,
+    NVMETargetService,
     OpenVmToolsService,
     PowerdService,
     RcService,
@@ -73,6 +78,7 @@ all_services = [
     NetworkGeneralService,
     NfsMountdService,
     NtpdService,
+    NVMETargetService,
     PowerdService,
     RcService,
     ResolvConfService,

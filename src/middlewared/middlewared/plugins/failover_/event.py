@@ -58,8 +58,8 @@ class FailoverEventsService(Service):
 
     # list of critical services that get restarted first
     # before the other services during a failover event
-    CRITICAL_SERVICES = ['iscsitarget', 'cifs', 'nfs']
-    BECOME_ACTIVE_SERVICES = ['iscsitarget']
+    CRITICAL_SERVICES = ['iscsitarget', 'cifs', 'nfs', 'nvmet']
+    BECOME_ACTIVE_SERVICES = ['iscsitarget', 'nvmet']
 
     # option to be given when changing the state of a service
     # during a failover event, we do not want to replicate

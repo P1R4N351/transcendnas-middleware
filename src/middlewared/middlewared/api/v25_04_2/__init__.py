@@ -47,6 +47,13 @@ from .iscsi_target import *  # noqa
 from .iscsi_target_to_extent import *  # noqa
 from .keychain import *  # noqa
 from .nfs import *  # noqa
+from .nvmet_global import *  # noqa
+from .nvmet_host import *  # noqa
+from .nvmet_host_subsys import *  # noqa
+from .nvmet_namespace import *  # noqa
+from .nvmet_port import *  # noqa
+from .nvmet_port_subsys import *  # noqa
+from .nvmet_subsys import *  # noqa
 from .pool import *  # noqa
 from .pool_dataset import *  # noqa
 from .pool_dataset_details import *  # noqa

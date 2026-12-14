@@ -143,5 +143,5 @@ class RDMAService(Service):
     async def capable_protocols(self):
         result = []
         if await self.middleware.call('rdma.get_link_choices', True):
-            result.extend([RDMAprotocols.NFS.value, RDMAprotocols.ISER.value])
+            result.extend([RDMAprotocols.NFS.value, RDMAprotocols.ISER.value, RDMAprotocols.NVMET.value])
         return result

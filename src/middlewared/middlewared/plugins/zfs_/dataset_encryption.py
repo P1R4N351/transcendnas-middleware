@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import libzfs
 
 from middlewared.schema import accepts, Any, Bool, Dict, Int, List, Ref, Str
@@ -52,10 +56,18 @@ class ZFSDatasetService(Service):
                         continue
                     # Remove /dev/zvol/ from source
                     instance_zvols[device['source'][10:]] = instance
+
+            namespaces = self.middleware.call_sync(
+                'nvmet.namespace.query', [['device_type', '=', 'ZVOL']], {'select': ['device_path']}
+            )
+            nvmet_zvols = {
+                zvol_path_to_name('/dev/' + i['device_path']): i for i in namespaces
+            }
             return {
                 'iscsi.extent.query': iscsi_zvols,
                 'vm.devices.query': vm_zvols,
                 'virt.instance.query': instance_zvols,
+                'nvmet.namespace.query': nvmet_zvols,
             }
 
         data = {}
