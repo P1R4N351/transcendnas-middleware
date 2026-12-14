@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+
 import asyncio
 import os
 import subprocess
@@ -10,7 +14,6 @@ from middlewared.schema import (Bool, Dict, Int, IPAddr, List, Password, Patch,
                                 Str, accepts, returns)
 from middlewared.service import (CallError, CRUDService, ValidationErrors, job,
                                  private)
-from middlewared.utils.license import LICENSE_ADDHW_MAPPING
 from middlewared.validators import Netmask, Range
 
 from .functions import (decode_static_ip, get_sys_class_nvme,
@@ -41,6 +44,8 @@ class JBOFModel(sa.Model):
 
 
 class JBOFService(CRUDService):
+
+    MAX_SHELVES = 256  # The dataplane index is a single byte.
 
     class Config:
         service = 'jbof'
@@ -81,17 +86,12 @@ class JBOFService(CRUDService):
     async def validate(self, data, schema_name, old=None):
         verrors = ValidationErrors()
 
-        # Check license
-        license_count = await self.middleware.call("jbof.licensed")
-        if license_count == 0:
-            verrors.add(f"{schema_name}.mgmt_ip1", "This feature is not licensed")
-        else:
-            if old is None:
-                # We're adding a new JBOF - have we exceeded the license?
-                count = await self.middleware.call('jbof.query', [], {'count': True})
-                if count >= license_count:
-                    verrors.add(f"{schema_name}.mgmt_ip1",
-                                f"Already configured the number of licensed emclosures: {license_count}")
+        if old is None:
+            count = await self.middleware.call('jbof.query', [], {'count': True})
+            if count >= self.MAX_SHELVES:
+                verrors.add(f"{schema_name}.mgmt_ip1",
+                            f"The supported limit is {self.MAX_SHELVES} enclosures")
+                return verrors, data
 
         # Ensure redfish connects to mgmt1 (incl login)
         mgmt_ip1 = data.get('mgmt_ip1')
@@ -300,28 +300,8 @@ class JBOFService(CRUDService):
     @accepts(roles=['JBOF_READ'])
     @returns(Int())
     async def licensed(self):
-        """Return a count of the number of JBOF units licensed."""
-        result = 0
-        # Do we have a license at all?
-        license_ = await self.middleware.call('system.license')
-        if not license_:
-            return result
-
-        # check if this node's system serial matches the serial in the license
-        local_serial = (await self.middleware.call('system.dmidecode_info'))['system-serial-number']
-        if local_serial not in (license_['system_serial'], license_['system_serial_ha']):
-            return result
-
-        # Check to see if we're licensed to attach a JBOF
-        if license_['addhw']:
-            for quantity, code in license_['addhw']:
-                if code not in LICENSE_ADDHW_MAPPING:
-                    self.logger.warning('Unknown additional hardware code %d', code)
-                    continue
-                name = LICENSE_ADDHW_MAPPING[code]
-                if name == 'ES24N':
-                    result += quantity
-        return result
+        """Preserve the former API with the supported index capacity."""
+        return self.MAX_SHELVES
 
     @private
     @accepts(
@@ -476,7 +456,7 @@ class JBOFService(CRUDService):
     @private
     async def next_index(self):
         existing_indices = [d['index'] for d in (await self.middleware.call('jbof.query', [], {'select': ['index']}))]
-        for index in range(256):
+        for index in range(self.MAX_SHELVES):
             if index not in existing_indices:
                 return index
 
