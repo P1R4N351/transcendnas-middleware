@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import contextlib
 import logging
 from collections import defaultdict
@@ -35,6 +39,9 @@ class ContainerImagesService(Service, ContainerRegistryClientMixin):
                     await self.check_update_for_image(tag, image)
                 except CallError as e:
                     logger.error(str(e))
+                except Exception:
+                    # Keep checking other images if one registry is unavailable.
+                    logger.error('Failed to check for image update for %r', tag, exc_info=True)
 
     async def retrieve_digest(self, reference: str):
         repo_digests = []
