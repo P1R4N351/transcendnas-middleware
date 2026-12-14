@@ -10,6 +10,7 @@ from middlewared.service import CallError, private, Service
 from middlewared.utils.network import INTERNET_TIMEOUT
 from middlewared.utils.functools_ import cache
 from .utils import can_update, scale_update_server, SCALE_MANIFEST_FILE
+from .profiles import profile_allows
 
 
 class UpdateService(Service):
@@ -35,6 +36,9 @@ class UpdateService(Service):
             return {"status": "UNAVAILABLE"}
 
         new_manifest = await self.fetch(f"{server}/{train}/manifest.json")
+        selected_profile = (await self.middleware.call('datastore.config', 'system.update'))['upd_profile']
+        if not profile_allows(new_manifest.get('profile'), selected_profile):
+            return {"status": "UNAVAILABLE"}
         if not can_update(current_version, new_manifest["version"]):
             return {"status": "UNAVAILABLE"}
 
