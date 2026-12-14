@@ -1,6 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from middlewared.alert.base import Alert, AlertClass, AlertSource, SimpleOneShotAlertClass, AlertCategory, AlertLevel
 from middlewared.alert.schedule import CrontabSchedule
-from middlewared.utils import filter_list, ProductType, security
+from middlewared.utils import filter_list, security
 
 
 class LocalAccountExpiringAlertClass(AlertClass):
@@ -42,7 +47,6 @@ class AllAdminAccountsExpiredAlertClass(AlertClass, SimpleOneShotAlertClass):
 class SecurityLocalUserAccountExpirationAlertSource(AlertSource):
     schedule = CrontabSchedule(hour=0)
     run_on_backup_node = False
-    products = (ProductType.ENTERPRISE,)
 
     async def check(self):
         alerts = []
@@ -68,12 +72,14 @@ class SecurityLocalUserAccountExpirationAlertSource(AlertSource):
         ])
 
         # Generate this alert an extra day early since we don't want to risk admin lockout
-        active_full_admins = filter_list(unlocked_local_accounts, [
+        password_full_admins = filter_list(unlocked_local_accounts, [
             ["roles", "rin", "FULL_ADMIN"],
+        ])
+        active_full_admins = filter_list(password_full_admins, [
             ["password_age", "<", sec["max_password_age"] - 1],
         ])
 
-        if not active_full_admins:
+        if password_full_admins and not active_full_admins:
             # Once per day we check whether we've potentially locked out all
             # admins from accessing the NAS. If that occurs we forcibly regenerate
             # the shadow file, which will have the effect of disabling password aging
