@@ -205,6 +205,8 @@ class NVMetSubsysService(CRUDService, NVMetStandbyMixin):
     async def __validate(self, verrors, data, schema_name, old=None):
         id_ = old['id'] if old else None
         await self._ensure_unique(verrors, schema_name, 'name', data['name'], id_)
+        if old and data['ieee_oui'] != old['ieee_oui'] and await self.middleware.call('nvmet.global.running'):
+            verrors.add(f'{schema_name}.ieee_oui', 'Stop the NVMe target before changing the IEEE OUI.')
         data['serial'] = await self.subsys_serial(data.get('serial'))
         data['subnqn'] = await self.subsys_subnqn(data.get('subnqn'), data.get('name', ''))
         try:

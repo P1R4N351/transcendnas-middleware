@@ -408,9 +408,12 @@ class NvmetSubsysConfig(NvmetConfig):
                     result['attr_allow_any_host'] = '1' if v else '0'
                 case 'pi_enable':
                     result['attr_pi_enable'] = '0' if v in (None, False) else '1'
-                case 'qid_max' | 'ieee_oui':
-                    # The selected kernel defaults are 128 queues and OUI 0.
-                    result[f'attr_{k}'] = v if v is not None else (128 if k == 'qid_max' else 0)
+                case 'qid_max':
+                    result['attr_qid_max'] = 128 if v is None else v
+                case 'ieee_oui':
+                    # Match the kernel's displayed hex value, avoiding a write
+                    # to a discovered subsystem when the OUI is unchanged.
+                    result['attr_ieee_oui'] = f'0x{(0 if v is None else v):06x}'
         # Perhaps inject some values
         match render_ctx['failover.node']:
             case 'A':

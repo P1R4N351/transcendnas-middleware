@@ -115,9 +115,9 @@ def nvmet_port_subsys(subsys_id: int, port_id: int, **kwargs):
 @contextlib.contextmanager
 def _global_config_bool(variable: str, state: bool):
     orig = call('nvmet.global.config')[variable]
-    if orig != state:
-        call('nvmet.global.update', {variable: state})
     try:
+        if orig != state:
+            call('nvmet.global.update', {variable: state})
         yield
     finally:
         if orig != state:

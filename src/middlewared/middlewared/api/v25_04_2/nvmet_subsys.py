@@ -57,19 +57,19 @@ class NVMetSubsysEntry(BaseModel):
     """
     List of host ids which have access to this subsystem.
 
-    Only populated on query if `extra.options.verbose` is set.
+    Only populated on query if `options.extra.verbose` is set.
     """
     namespaces: Optional[list[int]] = []
     """
     List of namespaces ids in this subsystem.
 
-    Only populated on query if `extra.options.verbose` is set.
+    Only populated on query if `options.extra.verbose` is set.
     """
     ports: Optional[list[int]] = []
     """
     List of ports ids on which this subsystem is available.
 
-    Only populated on query if `extra.options.verbose` is set.
+    Only populated on query if `options.extra.verbose` is set.
     """
 
 
