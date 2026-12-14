@@ -80,6 +80,7 @@ def upgrade():
     with op.batch_alter_table('services_nvmet_host_subsys', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_services_nvmet_host_subsys_nvmet_host_subsys_host_id'), ['nvmet_host_subsys_host_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_services_nvmet_host_subsys_nvmet_host_subsys_subsys_id'), ['nvmet_host_subsys_subsys_id'], unique=False)
+        batch_op.create_unique_constraint('uq_nvmet_host_subsys_pair', ['nvmet_host_subsys_host_id', 'nvmet_host_subsys_subsys_id'])
 
     op.create_table('services_nvmet_namespace',
                     sa.Column('id', sa.Integer(), nullable=False),
@@ -111,6 +112,7 @@ def upgrade():
     with op.batch_alter_table('services_nvmet_port_subsys', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_services_nvmet_port_subsys_nvmet_port_subsys_port_id'), ['nvmet_port_subsys_port_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_services_nvmet_port_subsys_nvmet_port_subsys_subsys_id'), ['nvmet_port_subsys_subsys_id'], unique=False)
+        batch_op.create_unique_constraint('uq_nvmet_port_subsys_pair', ['nvmet_port_subsys_port_id', 'nvmet_port_subsys_subsys_id'])
 
     op.execute("INSERT INTO services_services (srv_service, srv_enable) VALUES ('nvmet', 0)")
 

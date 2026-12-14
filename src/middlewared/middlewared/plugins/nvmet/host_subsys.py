@@ -17,6 +17,7 @@ from middlewared.service_exception import MatchNotFound
 
 class NVMetHostSubsysModel(sa.Model):
     __tablename__ = 'services_nvmet_host_subsys'
+    __table_args__ = (sa.UniqueConstraint('nvmet_host_subsys_host_id', 'nvmet_host_subsys_subsys_id'),)
 
     id = sa.Column(sa.Integer(), primary_key=True)
     nvmet_host_subsys_host_id = sa.Column(sa.ForeignKey('services_nvmet_host.id', ondelete='CASCADE'), index=True)
