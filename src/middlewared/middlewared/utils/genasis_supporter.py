@@ -134,8 +134,8 @@ def verify_supporter_revocation(revocation, public_keys, now=None):
         raise InvalidSupporterReceipt('unsupported revocation claims')
     identity = _verified_identity(payload, product)
     issued_at, revoked_at = payload['iat'], payload['revoked_at']
-    current_time = int(time.time()) if now is None else now
-    if type(issued_at) is not int or issued_at < 0 or issued_at > current_time + MAX_CLOCK_SKEW:
+    # A signed tombstone is permanent. A later clock rollback must not hide it.
+    if type(issued_at) is not int or issued_at < 0:
         raise InvalidSupporterReceipt('invalid revocation issuance time')
     if type(revoked_at) is not int or revoked_at < 0 or revoked_at > issued_at + MAX_CLOCK_SKEW:
         raise InvalidSupporterReceipt('invalid revocation time')

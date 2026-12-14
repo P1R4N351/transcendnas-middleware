@@ -193,12 +193,23 @@ def test_revocation_survives_import_order_and_reissue(signer):
     assert verified_badges([other_id_same_payment], keys, NOW, [revocation]) == []
 
 
+def test_accepted_revocation_survives_clock_rollback_and_merge(signer):
+    private_key, keys = signer
+    receipt = signed(private_key, issued_at=NOW - 7200)
+    revocation = signed_revocation(private_key)
+    rolled_back = NOW - 3600
+    assert verify_supporter_revocation(revocation, keys, rolled_back)
+    assert verified_badges([receipt], keys, rolled_back, [revocation]) == []
+    assert merge_verified_revocations([revocation], [revocation], keys, rolled_back) == [revocation]
+    with pytest.raises(InvalidSupporterReceipt, match='revoked'):
+        merge_verified_receipts([], [receipt], keys, rolled_back, [revocation])
+
+
 @pytest.mark.parametrize('change', [
     {'typ': 'genasis-supporter+jws'},
     {'product': 'other-product'},
     {'issuer': 'other.example'},
     {'key_id': 'unknown-key'},
-    {'issued_at': NOW + 301},
     {'revoked_at': NOW + 301},
     {'revoked_at': -1},
 ])
