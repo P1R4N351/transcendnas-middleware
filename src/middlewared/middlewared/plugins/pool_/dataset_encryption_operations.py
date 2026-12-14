@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
 import secrets
 
 from middlewared.schema import accepts, Any, Bool, Dict, Int, returns, Str
@@ -50,18 +53,12 @@ class PoolDatasetService(Service):
                 data
             )
 
-        kmip_config = await self.middleware.call('kmip.config')
-        if kmip_config['enabled'] and kmip_config['manage_zfs_keys']:
-            await self.middleware.call('kmip.sync_zfs_keys', [pk])
-
         return pk
 
     @private
     async def delete_encrypted_datasets_from_db(self, filters):
         datasets = await self.middleware.call('datastore.query', DATASET_DATABASE_MODEL_NAME, filters)
         for ds in datasets:
-            if ds['kmip_uid']:
-                self.middleware.create_task(self.middleware.call('kmip.reset_zfs_key', ds['name'], ds['kmip_uid']))
             await self.middleware.call('datastore.delete', DATASET_DATABASE_MODEL_NAME, ds['id'])
 
     @private

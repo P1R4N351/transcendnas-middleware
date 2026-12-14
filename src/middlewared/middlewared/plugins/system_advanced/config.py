@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
 import os
 import re
 import tempfile
@@ -242,11 +245,6 @@ class SystemAdvancedService(ConfigService):
             if config_data.get('sed_user'):
                 config_data['sed_user'] = config_data['sed_user'].lower()
             if not config_data['sed_passwd'] and config_data['sed_passwd'] != original_data['sed_passwd']:
-                # We want to make sure kmip uid is None in this case
-                adv_config = await self.middleware.call('datastore.config', self._config.datastore)
-                self.middleware.create_task(
-                    self.middleware.call('kmip.reset_sed_global_password', adv_config['adv_kmip_uid'])
-                )
                 config_data['kmip_uid'] = None
 
             await self.middleware.call(
@@ -283,9 +281,6 @@ class SystemAdvancedService(ConfigService):
             ):
                 await self.middleware.call('service.restart', 'syslogd')
 
-            if config_data['sed_passwd'] and original_data['sed_passwd'] != config_data['sed_passwd']:
-                await self.middleware.call('kmip.sync_sed_keys')
-
             if config_data['kdump_enabled'] != original_data['kdump_enabled']:
                 # kdump changes require a reboot to take effect. So just generating the kdump config
                 # should be enough
@@ -320,7 +315,7 @@ class SystemAdvancedService(ConfigService):
         passwd = (await self.middleware.call(
             'datastore.config', 'system.advanced', {'prefix': self._config.datastore_prefix}
         ))['sed_passwd']
-        return passwd if passwd else await self.middleware.call('kmip.sed_global_password')
+        return passwd or ''
 
     @no_auth_required
     @accepts()

@@ -78,6 +78,14 @@ class FailoverService(Service):
     def upgrade_version(self):
         return None
 
+    @private
+    def ha_mode(self):
+        return 'MANUAL', 'MANUAL'
+
+    @private
+    def remote_on_connect(self, callback):
+        return None
+
 
 async def setup(middleware):
     """No peer startup is required for a single-controller appliance."""

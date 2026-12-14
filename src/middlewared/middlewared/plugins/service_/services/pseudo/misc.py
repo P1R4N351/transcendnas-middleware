@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=BSD-2-Clause
+# AI-NOTICE:Project=genasis
 from middlewared.plugins.service_.services.base import SimpleService, systemd_unit
 from middlewared.plugins.service_.services.base_interface import ServiceInterface
 from middlewared.plugins.service_.services.base_state import ServiceState
@@ -22,14 +25,10 @@ class KmipService(PseudoServiceBase):
     name = "kmip"
 
     async def start(self):
-        await self.middleware.call("service.start", "ssl")
-        await self.middleware.call("etc.generate", "kmip")
+        return False
 
     async def get_state(self):
-        return ServiceState(
-            (await self.middleware.call('kmip.config'))['enabled'],
-            [],
-        )
+        return ServiceState(False, [])
 
 
 class LoaderService(PseudoServiceBase):
