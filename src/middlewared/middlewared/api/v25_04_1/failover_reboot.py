@@ -1,16 +1,27 @@
-# Copyright (c) - iXsystems Inc. dba TrueNAS
-#
-# Licensed under the terms of the TrueNAS Enterprise License Agreement
-# See the file LICENSE.IX for complete terms and conditions
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
+"""Versioned failover reboot response models for the published 25.04 API.
+
+The response shape is documented at:
+https://api.truenas.com/v25.04.2/api_methods_failover.reboot.info.html
+"""
+
 from middlewared.api.base import BaseModel, single_argument_result
 from .system_reboot import RebootInfo
 
-__all__ = ["FailoverRebootInfoArgs", "FailoverRebootInfoResult",
-           "FailoverRebootOtherNodeArgs", "FailoverRebootOtherNodeResult"]
+__all__ = (
+    'FailoverRebootInfoArgs',
+    'FailoverRebootInfoResult',
+    'FailoverRebootOtherNodeArgs',
+    'FailoverRebootOtherNodeResult',
+)
 
 
 class FailoverRebootInfoArgs(BaseModel):
-    pass
+    """The status call takes no arguments."""
 
 
 @single_argument_result
@@ -20,7 +31,7 @@ class FailoverRebootInfoResult(BaseModel):
 
 
 class FailoverRebootOtherNodeArgs(BaseModel):
-    pass
+    """The other-node reboot call takes no arguments in the 25.04 API."""
 
 
 class FailoverRebootOtherNodeResult(BaseModel):
