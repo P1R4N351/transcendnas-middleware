@@ -123,6 +123,11 @@ class SystemService(Service):
         cpu_info = await self.cpu_info()
         mem_info = await self.middleware.run_in_thread(self.mem_info)
         timezone_setting = (await self.middleware.call('datastore.config', 'system.settings'))['stg_timezone']
+        try:
+            supporter_status = await self.middleware.call('supporter.status')
+        except Exception:
+            self.logger.warning('Unable to read local supporter status')
+            supporter_status = {'badges': []}
 
         return {
             'version': await self.middleware.call('system.version_short'),
@@ -139,7 +144,7 @@ class SystemService(Service):
             'system_product': dmidecode['system-product-name'] if dmidecode['system-product-name'] else None,
             'system_product_version': dmidecode['system-version'] if dmidecode['system-version'] else None,
             'license': await self.middleware.call('system.license'),
-            'supporter_status': await self.middleware.call('supporter.status'),
+            'supporter_status': supporter_status,
             'boottime': time_info['boot_time'],
             'datetime': time_info['datetime'],
             'timezone': timezone_setting,

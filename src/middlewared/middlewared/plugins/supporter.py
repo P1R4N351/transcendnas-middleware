@@ -27,8 +27,7 @@ class SupporterService(Service):
     async def _stored_receipts(self):
         stored = await self.middleware.call('keyvalue.get', RECEIPTS_KEY, [])
         if not isinstance(stored, list):
-            self.logger.warning('Invalid supporter receipt collection in local settings')
-            return []
+            raise CallError('Invalid supporter receipt collection in local settings')
         return stored
 
     @accepts(roles=['READONLY_ADMIN'])
@@ -37,7 +36,11 @@ class SupporterService(Service):
     )], required=True)))
     async def status(self):
         """Read badges from locally verified receipts without a network request."""
-        receipts = await self._stored_receipts()
+        try:
+            receipts = await self._stored_receipts()
+        except Exception:
+            self.logger.warning('Unable to read local supporter receipts')
+            return {'badges': []}
         return {'badges': verified_badges(receipts, ISSUER_PUBLIC_KEYS)}
 
     @accepts(List('receipts', items=[Str('receipt', empty=False)], empty=False, private=True),
