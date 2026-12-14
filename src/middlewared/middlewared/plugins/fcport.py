@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import os
 import subprocess
 from collections import defaultdict
@@ -9,7 +13,7 @@ from middlewared.api import api_method
 from middlewared.api.current import (FCPortChoicesArgs, FCPortChoicesResult, FCPortCreateArgs, FCPortCreateResult,
                                      FCPortDeleteArgs, FCPortDeleteResult, FCPortEntry, FCPortStatusArgs,
                                      FCPortStatusResult, FCPortUpdateArgs, FCPortUpdateResult)
-from middlewared.plugins.failover_.remote import NETWORK_ERRORS
+from middlewared.utils.network import NETWORK_ERRORS
 from middlewared.service import CallError, CRUDService, private, ValidationErrors
 from middlewared.service_exception import MatchNotFound
 from middlewared.utils import filter_list

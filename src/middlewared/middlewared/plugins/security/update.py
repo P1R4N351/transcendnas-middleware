@@ -8,7 +8,6 @@ from middlewared.api import api_method
 from middlewared.api.current import (
     SystemSecurityEntry, SystemSecurityUpdateArgs, SystemSecurityUpdateResult
 )
-from middlewared.plugins.failover_.enums import DisabledReasonsEnum
 from middlewared.plugins.system.reboot import RebootReason
 from middlewared.service import ConfigService, ValidationError, job, private
 import middlewared.sqlalchemy as sa
@@ -210,11 +209,13 @@ class SystemSecurityService(ConfigService):
 
         if is_ha and ha_disabled_reasons:
             bad_reasons = set(ha_disabled_reasons) - {
-                DisabledReasonsEnum.LOC_FIPS_REBOOT_REQ.name,
-                DisabledReasonsEnum.REM_FIPS_REBOOT_REQ.name,
+                'LOC_FIPS_REBOOT_REQ',
+                'REM_FIPS_REBOOT_REQ',
             }
             if bad_reasons:
-                formatted = '\n'.join([DisabledReasonsEnum[i].value for i in bad_reasons])
+                # The reason codes are supplied by failover. Keep the safety
+                # check independent of the separately licensed HA enum module.
+                formatted = '\n'.join(sorted(bad_reasons))
                 raise ValidationError(
                     schema,
                     f'Security settings cannot be updated while HA is in an unhealthy state: ({formatted})'

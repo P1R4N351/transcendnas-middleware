@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from collections import defaultdict
 from typing import Literal
 
@@ -5,7 +9,7 @@ import middlewared.sqlalchemy as sa
 from middlewared.api import api_method
 from middlewared.api.current import (FCHostCreateArgs, FCHostCreateResult, FCHostDeleteArgs, FCHostDeleteResult,
                                      FCHostEntry, FCHostUpdateArgs, FCHostUpdateResult)
-from middlewared.plugins.failover_.remote import NETWORK_ERRORS
+from middlewared.utils.network import NETWORK_ERRORS
 from middlewared.service import CallError, CRUDService, ValidationErrors, private
 from middlewared.utils import filter_list
 from .utils import filter_by_wwpns_hex_string, str_to_naa
