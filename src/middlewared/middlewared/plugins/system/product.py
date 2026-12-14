@@ -133,7 +133,6 @@ class SystemService(Service):
         previous = self.middleware.call_sync('system.license')
         save_local_license(encoded)
         self.middleware.call_sync('etc.generate', 'rc')
-        self.middleware.call_sync('alert.alert_source_clear_run', 'LicenseStatus')
         self.middleware.run_coroutine(
             self.middleware.call_hook('system.post_license_update', prev_license=previous), wait=False,
         )
