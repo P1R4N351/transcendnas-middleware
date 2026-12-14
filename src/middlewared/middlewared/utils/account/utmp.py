@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 # Various low-level functions related to utmp. These are blocking under a global lock due to
 # thread-safety concerns.
 
@@ -12,7 +16,7 @@ from .constants import (
     UT_HOSTSIZE,
 )
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, UTC
 from ipaddress import IPv4Address, IPv6Address
 from middlewared.utils import filter_list
@@ -20,6 +24,7 @@ from middlewared.utils.auth import get_login_uid, AUID_UNSET, AUID_FAULTED
 from middlewared.utils.nss.pwd import getpwuid
 from socket import ntohl
 from threading import RLock  # Generally utmp operations are MT-UNSAFE and race prone
+from .wtmpdb import WtmpDb
 
 
 __all__ = [
@@ -29,6 +34,8 @@ __all__ = [
 
 libc = ctypes.CDLL('libc.so.6', use_errno=True)
 UTMP_LOCK = RLock()
+LEGACY_UTMP_LAST_SECOND = (1 << 31) - 1
+FUTURE_SESSIONS = {}
 
 
 class MiddlewareTTYName(enum.StrEnum):
@@ -110,7 +117,10 @@ class PyUtmpEntry:
 
     def to_ctype(self):
         """ Convert dataclass into ctypes StructUtmp for login / logout calls """
-        tv_sec = int(self.ut_tv.timestamp())
+        # glibc's utmp ABI has a signed 32-bit timestamp even on amd64. Keep
+        # its record as a session-occupancy marker after the rollover; the
+        # actual login and logout times are recorded in wtmpdb instead.
+        tv_sec = min(int(self.ut_tv.timestamp()), LEGACY_UTMP_LAST_SECOND)
         ut_exit = self.ut_exit or PyUtmpExit(0, 0)
         # Pack up until address
         packed = struct.pack(
@@ -267,8 +277,11 @@ def __parse_utmp_entry(entry: StructUtmp) -> PyUtmpEntry:
     )
 
 
-def __extend_utmp_entry(entry: StructUtmp) -> dict:
+def __extend_utmp_entry(entry: StructUtmp, future_time: bool = False) -> dict:
     data = asdict(entry)
+    future = FUTURE_SESSIONS.get(data['ut_line']) if future_time else None
+    if future is not None:
+        data['ut_tv'] = future[0].ut_tv
     if data['ut_type'] is PyUtmpType.USER_PROCESS:
         # Some NSS backends may provide usernames that are greater than 32 characters
         # in length. This means we should grab the loginuid for active processes and
@@ -307,7 +320,7 @@ def iter_utent(file: LoginFile):
 
 def __iter_expanded_utent(file: LoginFile):
     for entry in iter_utent(file):
-        yield __extend_utmp_entry(entry)
+        yield __extend_utmp_entry(entry, file is LoginFile.UTMP)
 
 
 def utmp_query(filters: list | None = None, options: dict | None = None) -> list:
@@ -344,8 +357,20 @@ def login(entry: PyUtmpEntry):
     We are using putent(3) rather than login(3) because the latter tries to resolve to
     tty and will in the end only write to the wtmp file.
     """
-    utmp_entry = entry.to_ctype()
     with UTMP_LOCK:
+        if int(entry.ut_tv.timestamp()) > LEGACY_UTMP_LAST_SECOND:
+            if entry.ut_line in FUTURE_SESSIONS:
+                raise RuntimeError(f'Duplicate middleware session: {entry.ut_line}')
+            row = WtmpDb().login(entry.ut_user, entry.ut_tv, entry.ut_line, entry.ut_host, 'genasis-middleware')
+            try:
+                __pututline_file(LoginFile.UTMP, entry.to_ctype())
+            except Exception:
+                WtmpDb().logout(row, datetime.now(UTC))
+                raise
+            FUTURE_SESSIONS[entry.ut_line] = (entry, row)
+            return
+
+        utmp_entry = entry.to_ctype()
         __pututline_file(LoginFile.UTMP, utmp_entry)
         __pututline_file(LoginFile.WTMP, utmp_entry)
 
@@ -355,4 +380,12 @@ def logout(to_remove: PyUtmpEntry):
 
     assert to_remove.ut_type == PyUtmpType.USER_PROCESS
     with UTMP_LOCK:
+        future = FUTURE_SESSIONS.get(to_remove.ut_line)
+        if future is not None:
+            WtmpDb().logout(future[1], datetime.now(UTC))
+            dead = replace(to_remove, ut_type=PyUtmpType.DEAD_PROCESS, ut_user='', ut_host='',
+                           ut_tv=datetime.now(UTC))
+            __pututline_file(LoginFile.UTMP, dead.to_ctype())
+            del FUTURE_SESSIONS[to_remove.ut_line]
+            return
         __logout(to_remove.ut_line.encode())

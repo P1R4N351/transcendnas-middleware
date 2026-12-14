@@ -10,7 +10,7 @@ still require a separate migration away from the 32-bit utmp file format.
 
 import ctypes
 
-from datetime import datetime
+from datetime import datetime, UTC
 
 
 DEFAULT_DATABASE = '/var/lib/wtmpdb/wtmp.db'
@@ -20,7 +20,8 @@ USER_PROCESS = 3  # libwtmpdb's USER_PROCESS; not glibc's utmp value.
 def _microseconds(when: datetime) -> int:
     if when.tzinfo is None:
         raise ValueError('Login timestamp must have a timezone')
-    value = int(when.timestamp() * 1_000_000)
+    elapsed = when.astimezone(UTC) - datetime(1970, 1, 1, tzinfo=UTC)
+    value = (elapsed.days * 86_400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds
     if value < 0 or value > (2 ** 64 - 1):
         raise ValueError('Login timestamp is outside libwtmpdb range')
     return value

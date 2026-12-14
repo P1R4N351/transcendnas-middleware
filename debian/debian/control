@@ -7,6 +7,10 @@ Section: admin
 Priority: optional
 Maintainer: William Grzybowski <william@grzy.org>
 Build-Depends: debhelper-compat (= 12)
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 Standards-Version: 4.4.0
 Homepage: http://www.truenas.com
 
@@ -52,6 +56,7 @@ Depends: acl,
          qemu-system-x86,
          truenas-samba,
          truenas-sssd,
+         wtmpdb,
          snmpd,
          snmp,
          sudo,

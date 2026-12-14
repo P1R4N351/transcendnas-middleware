@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import ctypes
 import ipaddress
 import os
@@ -131,6 +135,45 @@ def test__utmp_conversion():
     ctype_entry = py_entry.to_ctype()
     converted = utmp.__parse_utmp_entry(ctypes.pointer(ctype_entry))
     assert py_entry == converted
+
+
+def test__future_login_uses_64_bit_history_and_remains_queryable(monkeypatch):
+    recorded = []
+    legacy_records = {}
+
+    class FutureLedger:
+        def login(self, user, when, tty, host, service):
+            recorded.append(('login', user, when, tty, host, service))
+            return 42
+
+        def logout(self, row, when):
+            recorded.append(('logout', row, when))
+
+    monkeypatch.setattr(utmp, 'WtmpDb', FutureLedger)
+    monkeypatch.setattr(utmp, '__pututline_file', lambda file, entry: legacy_records.__setitem__(file, entry))
+    monkeypatch.setattr(
+        utmp, 'iter_utent',
+        lambda file: iter([utmp.__parse_utmp_entry(ctypes.pointer(legacy_records[file]))])
+        if file in legacy_records else iter([]),
+    )
+    entry = utmp.PyUtmpEntry(**(
+        DEFAULT_UTMP_ENTRY | {
+            'ut_line': f'ws/{uuid.uuid4().int % 900000 + 100000}',
+            'ut_tv': datetime(2040, 1, 1, tzinfo=UTC),
+        }
+    ))
+    try:
+        utmp.login(entry)
+        session = utmp.utmp_query([['ut_line', '=', entry.ut_line]], {'get': True})
+        assert session['ut_tv'] == entry.ut_tv
+        assert utmp.LoginFile.WTMP not in legacy_records
+        assert legacy_records[utmp.LoginFile.UTMP].ut_tv.tv_sec == utmp.LEGACY_UTMP_LAST_SECOND
+        assert recorded[0] == ('login', entry.ut_user, entry.ut_tv, entry.ut_line,
+                               entry.ut_host, 'genasis-middleware')
+    finally:
+        utmp.logout(entry)
+    assert recorded[1][0:2] == ('logout', 42)
+    assert entry.ut_line not in utmp.FUTURE_SESSIONS
 
 
 def test__login_logout():

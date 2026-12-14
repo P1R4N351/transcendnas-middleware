@@ -10,13 +10,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from middlewared.utils.account.wtmpdb import WtmpDb
+from middlewared.utils.account.wtmpdb import WtmpDb, _microseconds
 
 
 @pytest.mark.skipif(ctypes.util.find_library('wtmpdb') is None, reason='libwtmpdb is not installed')
 @pytest.mark.parametrize('instant', [
     datetime(2038, 1, 19, 3, 14, 8, tzinfo=UTC),
-    datetime(2040, 1, 1, tzinfo=UTC),
+    datetime(2040, 1, 1, 0, 0, 0, 123457, tzinfo=UTC),
 ])
 def test_login_logout_preserve_future_timestamps(tmp_path, instant):
     database = tmp_path / 'wtmp.db'
@@ -27,4 +27,4 @@ def test_login_logout_preserve_future_timestamps(tmp_path, instant):
 
     with sqlite3.connect(database) as connection:
         stored = connection.execute('SELECT Login, Logout FROM wtmp WHERE ID = ?', (row,)).fetchone()
-    assert stored == (int(instant.timestamp() * 1_000_000), int(later.timestamp() * 1_000_000))
+    assert stored == (_microseconds(instant), _microseconds(later))
