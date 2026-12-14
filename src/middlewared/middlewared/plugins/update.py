@@ -19,11 +19,13 @@ SYSTEM_UPGRADE_REBOOT_REASON = 'System upgrade'
 
 
 def parse_train_name(name):
-    split = (name + '-').split('-')
-    version = split[2]
-    branch = split[3]
-
-    return [version, branch]
+    parts = name.split('-')
+    if len(parts) >= 3 and parts[0].lower() == 'genasis':
+        return [parts[1], '-'.join(parts[2:])]
+    if len(parts) >= 4 and parts[0] == 'TrueNAS' and parts[1] == 'SCALE':
+        # Existing installations can still carry the legacy four-part train.
+        return [parts[2], '-'.join(parts[3:])]
+    raise ValueError(f'Invalid update train: {name!r}')
 
 
 class CompareTrainsResult(enum.Enum):
@@ -48,6 +50,9 @@ BAD_UPGRADES = {
 
 
 def compare_trains(t1, t2):
+    if (t1.split('-', 1)[0].lower() == 'genasis') != (t2.split('-', 1)[0].lower() == 'genasis'):
+        raise ValueError('Online update trains cannot cross product families')
+
     v1 = parse_train_name(t1)
     v2 = parse_train_name(t2)
 
