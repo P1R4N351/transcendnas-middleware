@@ -76,11 +76,7 @@ class SystemService(Service):
     @accepts(roles=['READONLY_ADMIN'])
     @returns(Str('product_type'))
     async def product_type(self):
-        if await self.is_ha_capable():
-            return ProductType.ENTERPRISE
-
-        license_data = read_local_license()
-        if license_data and not license_data.model.lower().startswith('freenas'):
+        if await self.is_ha_capable() or await self.middleware.call('truenas.is_ix_hardware'):
             return ProductType.ENTERPRISE
         return ProductType.COMMUNITY_EDITION
 
