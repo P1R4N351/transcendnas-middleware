@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 from typing import Any, Literal
 
 from pydantic import Field
@@ -26,7 +30,7 @@ class PoolSnapshotTaskCron(CronModel):
 class PoolSnapshotTaskCreate(BaseModel):
     dataset: str
     recursive: bool = False
-    lifetime_value: int = 2
+    lifetime_value: int = Field(default=2, ge=1)
     lifetime_unit: Literal["HOUR", "DAY", "WEEK", "MONTH", "YEAR"] = "WEEK"
     enabled: bool = True
     exclude: list[str] = []
