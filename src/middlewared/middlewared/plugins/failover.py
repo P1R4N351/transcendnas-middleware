@@ -5,6 +5,18 @@
 
 from middlewared.schema import accepts, Bool, Str, returns
 from middlewared.service import CallError, Service, no_authz_required, private
+import middlewared.sqlalchemy as sa
+
+
+class FailoverSettingsModel(sa.Model):
+    """Retain installed failover settings across an appliance upgrade."""
+
+    __tablename__ = 'system_failover'
+
+    id = sa.Column(sa.Integer(), primary_key=True)
+    disabled = sa.Column(sa.Boolean(), default=False)
+    master_node = sa.Column(sa.String(1))
+    timeout = sa.Column(sa.Integer(), default=0)
 
 
 class FailoverService(Service):
