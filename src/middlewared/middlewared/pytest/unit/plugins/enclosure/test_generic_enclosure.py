@@ -34,7 +34,19 @@ class GenericEnclosureTests(unittest.TestCase):
             self.assertEqual(enclosure['id'], generic_enclosures(root)[0]['id'])
             self.assertEqual(enclosure['elements']['Array Device Slot'][1]['dev'], 'sda')
             self.assertIsNone(enclosure['elements']['Array Device Slot'][2]['dev'])
+            self.assertEqual(enclosure['elements']['Array Device Slot'][2]['status'], 'Not installed')
+            self.assertEqual(enclosure['status'], ['OK'])
             self.assertFalse(enclosure['elements']['Array Device Slot'][1]['supports_identify_light'])
+
+    def test_critical_bay_sets_enclosure_health(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bay = Path(directory) / 'enclosure' / '0:0:28:0' / 'Slot 00'
+            bay.mkdir(parents=True)
+            (bay / 'slot').write_text('1')
+            (bay / 'status').write_text('critical')
+            result = generic_enclosures(Path(directory) / 'enclosure')
+            self.assertEqual(result[0]['status'], ['CRIT'])
+            self.assertEqual(result[0]['elements']['Array Device Slot'][1]['status'], 'Critical')
 
     def test_missing_enclosure_class(self):
         with tempfile.TemporaryDirectory() as directory:

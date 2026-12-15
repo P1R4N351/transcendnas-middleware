@@ -8,6 +8,21 @@ from pathlib import Path
 
 
 SYSFS_ENCLOSURES = Path('/sys/class/enclosure')
+SLOT_STATUS = {
+    'OK': 'OK',
+    'critical': 'Critical',
+    'non-critical': 'Noncritical',
+    'unrecoverable': 'Unrecoverable',
+    'not installed': 'Not installed',
+    'unknown': 'Unknown',
+    'unavailable': 'Not available',
+    'unsupported': 'Unsupported',
+}
+ENCLOSURE_STATUS = {
+    'critical': 'CRIT',
+    'non-critical': 'NON-CRIT',
+    'unrecoverable': 'UNRECOV',
+}
 
 
 def _read_text(path, default=''):
@@ -49,6 +64,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
     enclosures = []
     for device in devices:
         slots = {}
+        conditions = set()
         try:
             children = sorted((p for p in device.iterdir() if p.is_dir()), key=lambda p: p.name)
         except OSError:
@@ -59,7 +75,9 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
             number = _slot_number(child, fallback)
             while number in slots:
                 number += 1
-            status = _read_text(child / 'status', 'Unknown')
+            raw_status = _read_text(child / 'status', 'unknown')
+            status = SLOT_STATUS.get(raw_status, 'Unknown')
+            conditions.add(ENCLOSURE_STATUS.get(raw_status, 'OK'))
             dev = _block_device(child)
             locate = child / 'locate'
             slots[number] = {
@@ -90,7 +108,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
             'model': 'GENERIC',
             'controller': False,
             'dmi': '',
-            'status': ['OK'],
+            'status': [next((value for value in ('UNRECOV', 'CRIT', 'NON-CRIT') if value in conditions), 'OK')],
             'id': enclosure_id,
             'vendor': '',
             'product': device.name,
