@@ -23,7 +23,7 @@ def parse_train_name(name):
     parts = name.split('-')
     if len(parts) >= 3 and parts[0].lower() == 'genasis':
         return [parts[1], '-'.join(parts[2:])]
-    if len(parts) >= 4 and parts[0] == 'TrueNAS' and parts[1] == 'SCALE':
+    if len(parts) >= 3 and parts[0] == 'TrueNAS' and parts[1] == 'SCALE':
         return [parts[2], '-'.join(parts[3:])]
     if len(parts) >= 3 and parts[0] == 'TrueNAS':
         return [parts[1], '-'.join(parts[2:])]
