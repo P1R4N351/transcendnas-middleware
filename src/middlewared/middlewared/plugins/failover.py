@@ -1,4 +1,5 @@
 # AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
 # AI-NOTICE:License=AGPL-3.0-or-later
 # AI-NOTICE:Project=genasis
 """Single-controller compatibility surface; no peer or failover implementation."""

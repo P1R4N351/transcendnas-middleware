@@ -1,4 +1,5 @@
 # AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
 # AI-NOTICE:License=LGPL-3.0-only
 # AI-NOTICE:Project=genasis
 """Config restore must reject external-only keys before replacing the database."""

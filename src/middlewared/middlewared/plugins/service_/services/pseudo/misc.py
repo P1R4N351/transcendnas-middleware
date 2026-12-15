@@ -1,4 +1,5 @@
 # AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
 # AI-NOTICE:License=BSD-2-Clause
 # AI-NOTICE:Project=genasis
 from middlewared.plugins.service_.services.base import SimpleService, systemd_unit

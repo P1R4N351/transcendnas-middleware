@@ -23,6 +23,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 #
 # AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
 # AI-NOTICE:License=BSD-2-Clause
 # AI-NOTICE:Project=genasis
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
