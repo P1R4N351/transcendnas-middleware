@@ -102,6 +102,21 @@ def test_renewal_succeeds_when_predecessor_expires_during_merge(signer, monkeypa
     assert merge_verified_receipts([old], [renewal], keys) == [renewal]
 
 
+def test_clock_rollback_keeps_stored_receipt_when_another_is_imported(signer):
+    private_key, keys = signer
+    stored = signed(private_key, issued_at=NOW)
+    incoming = signed(private_key, receipt_id='receipt_9876543210987654',
+                      payment_ref='payment_9876543210987654', issued_at=NOW - 3600)
+    rolled_back = NOW - 3600
+
+    merged = merge_verified_receipts([stored], [incoming], keys, rolled_back)
+
+    assert merged == [stored, incoming]
+    assert verified_badges(merged, keys, rolled_back) == [{'kind': 'supporter'}]
+    assert verified_badges(merged, keys, NOW) == [{'kind': 'supporter'}, {'kind': 'supporter'}]
+    assert merge_verified_receipts([stored + 'x'], [incoming], keys, rolled_back) == [incoming]
+
+
 @pytest.mark.parametrize('change', [
     {'product': 'genasis-paid-edition'},
     {'issuer': 'elsewhere.example'},
