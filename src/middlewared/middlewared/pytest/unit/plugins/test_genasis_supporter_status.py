@@ -75,6 +75,23 @@ async def test_gold_revocation_survives_clock_rollback_restart_and_restore_with_
 
 
 @pytest.mark.asyncio
+async def test_revocation_read_failure_does_not_commit(monkeypatch):
+    key = Ed25519PrivateKey.generate()
+    monkeypatch.setattr(supporter, 'ISSUER_PUBLIC_KEYS', {'test': key.public_key().public_bytes_raw()})
+    now = 1797280000
+    monkeypatch.setattr(genasis_supporter.time, 'time', lambda: now)
+    revocation = _token(key, 'genasis-planet-forbidden', 'genasis-planet-forbidden-revocation+jws',
+                        'planet_receipt_1234567890123456', 'planet_payment_1234567890123456',
+                        now, revoked_at=now - 60)
+    service = object.__new__(supporter.SupporterService)
+    service.middleware = Mock(call=AsyncMock(side_effect=[[], OSError('database unavailable')]))
+
+    with pytest.raises(OSError, match='database unavailable'):
+        await service.import_revocations([revocation])
+    assert all(call.args[0] != 'keyvalue.set' for call in service.middleware.call.await_args_list)
+
+
+@pytest.mark.asyncio
 async def test_corrupt_collection_and_failed_read_show_no_badge_without_overwriting(monkeypatch):
     monkeypatch.setattr(supporter, 'ISSUER_PUBLIC_KEYS', {'test': b'\0' * 32})
     service = object.__new__(supporter.SupporterService)

@@ -104,27 +104,35 @@ def _verified_identity(payload, expected_product):
     return {'receipt_id': payload['receipt_id'], 'payment_ref': payload['payment_ref']}
 
 
-def verify_supporter_receipt(receipt, public_keys, now=None):
-    """Return a minimal verified identity; never return payment or buyer details.
-
-    ``public_keys`` maps issuer-controlled key IDs to 32-byte Ed25519 public
-    keys. The signature covers the exact transmitted header and payload bytes.
-    """
+def _signed_receipt_identity(receipt, public_keys):
+    """Validate signed claims without trusting the appliance's current clock."""
     payload, (product, kind) = _verified_payload(receipt, public_keys, RECEIPT_TYPES)
     allowed = {'iss', 'product', 'receipt_id', 'payment_ref', 'iat'}
     if set(payload) not in (allowed, allowed | {'exp'}):
         raise InvalidSupporterReceipt('unsupported receipt claims')
     identity = _verified_identity(payload, product)
     issued_at = payload.get('iat')
-    current_time = int(time.time()) if now is None else now
-    if type(issued_at) is not int or issued_at < 0 or issued_at > current_time + MAX_CLOCK_SKEW:
+    if type(issued_at) is not int or issued_at < 0:
         raise InvalidSupporterReceipt('invalid issuance time')
     expires_at = payload.get('exp')
-    if expires_at is not None and (
-        type(expires_at) is not int or expires_at <= issued_at or expires_at <= current_time
-    ):
+    if expires_at is not None and (type(expires_at) is not int or expires_at <= issued_at):
         raise InvalidSupporterReceipt('expired receipt')
-    return {**identity, 'kind': kind}
+    return {**identity, 'kind': kind}, issued_at, expires_at
+
+
+def verify_supporter_receipt(receipt, public_keys, now=None):
+    """Return a minimal verified identity; never return payment or buyer details.
+
+    ``public_keys`` maps issuer-controlled key IDs to 32-byte Ed25519 public
+    keys. The signature covers the exact transmitted header and payload bytes.
+    """
+    identity, issued_at, expires_at = _signed_receipt_identity(receipt, public_keys)
+    current_time = int(time.time()) if now is None else now
+    if issued_at > current_time + MAX_CLOCK_SKEW:
+        raise InvalidSupporterReceipt('invalid issuance time')
+    if expires_at is not None and expires_at <= current_time:
+        raise InvalidSupporterReceipt('expired receipt')
+    return identity
 
 
 def verify_supporter_revocation(revocation, public_keys, now=None):
@@ -179,20 +187,22 @@ def verified_badges(receipts, public_keys, now=None, revocations=()):
 def merge_verified_receipts(stored, incoming, public_keys, now=None, revocations=()):
     """Merge valid imports while keeping one receipt per ID and payment.
 
-    Existing invalid entries are discarded. An exact reimport is idempotent;
+    Existing entries with invalid signatures or claims are discarded. Signed
+    stored receipts survive clock corrections. An exact reimport is idempotent;
     a valid reissue can replace the stored token for the same purchase.
     """
-    by_id, by_payment = {}, {}
+    by_id, by_payment, by_identity = {}, {}, {}
     revoked_ids, revoked_payments = _revoked_identities(revocations, public_keys, now)
     for old in stored:
         try:
-            identity = verify_supporter_receipt(old, public_keys, now)
+            identity, _, _ = _signed_receipt_identity(old, public_keys)
         except InvalidSupporterReceipt:
             continue
         if identity['receipt_id'] in by_id or identity['payment_ref'] in by_payment:
             continue
         by_id[identity['receipt_id']] = old
         by_payment[identity['payment_ref']] = identity['receipt_id']
+        by_identity[identity['receipt_id']] = identity
 
     for receipt in incoming:
         identity = verify_supporter_receipt(receipt, public_keys, now)
@@ -201,12 +211,12 @@ def merge_verified_receipts(stored, incoming, public_keys, now=None, revocations
             raise InvalidSupporterReceipt('this purchase has been revoked')
         if payment_ref in by_payment and by_payment[payment_ref] != receipt_id:
             raise InvalidSupporterReceipt('a different receipt already represents this payment')
-        if receipt_id in by_id:
-            previous = verify_supporter_receipt(by_id[receipt_id], public_keys, now)
-            if previous['payment_ref'] != payment_ref:
+        if receipt_id in by_identity:
+            if by_identity[receipt_id]['payment_ref'] != payment_ref:
                 raise InvalidSupporterReceipt('receipt ID is already associated with another payment')
         by_id[receipt_id] = receipt
         by_payment[payment_ref] = receipt_id
+        by_identity[receipt_id] = identity
     return list(by_id.values())
 
 

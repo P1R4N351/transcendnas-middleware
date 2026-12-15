@@ -92,6 +92,22 @@ def test_distinct_purchases_stack_but_replays_do_not(signer):
             payment_ref='payment_9876543210987654')], keys, NOW)
 
 
+@pytest.mark.parametrize('product,typ', [
+    ('genasis-supporter', 'genasis-supporter+jws'),
+    ('genasis-planet-forbidden', 'genasis-planet-forbidden+jws'),
+])
+def test_signed_receipt_survives_clock_correction_and_renewal(signer, product, typ):
+    private_key, keys = signer
+    old = signed(private_key, product=product, typ=typ, issued_at=NOW - 100,
+                 expires_at=NOW + 2)
+    renewal = signed(private_key, product=product, typ=typ, issued_at=NOW,
+                     expires_at=NOW + 200)
+    assert merge_verified_receipts([old], [], keys, NOW - 3600) == [old]
+    assert merge_verified_receipts([old], [], keys, NOW + 3) == [old]
+    assert verified_badges([old], keys, NOW + 3) == []
+    assert merge_verified_receipts([old], [renewal], keys, NOW + 3) == [renewal]
+
+
 def test_planet_forbidden_is_distinct_from_ordinary_supporter(signer):
     private_key, keys = signer
     supporter = signed(private_key)
