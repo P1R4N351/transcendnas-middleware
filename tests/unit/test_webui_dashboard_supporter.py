@@ -10,7 +10,7 @@ from middlewared.plugins.webui import main_dashboard
 
 
 def dashboard_service(monkeypatch, supporter_status):
-    monkeypatch.setattr(main_dashboard, 'sw_info', lambda: {'version': '26.1.0', 'codename': 'Golden Gate'})
+    monkeypatch.setattr(main_dashboard, 'sw_info', lambda: {'version': '26.2.0', 'codename': 'Golden Gate'})
     responses = {
         'system.dmidecode_info': {'system-product-name': 'Generic', 'system-serial-number': 'TEST'},
         'datastore.query': [{'gc_hostname': 'test', 'gc_hostname_b': 'test-b'}],
@@ -34,12 +34,13 @@ def dashboard_service(monkeypatch, supporter_status):
 
 
 def test_dashboard_includes_verified_supporter_status(monkeypatch):
-    service = dashboard_service(monkeypatch, {'badges': [{'kind': 'supporter'}]})
+    service = dashboard_service(monkeypatch, {'badges': [{'kind': 'supporter'}, {'kind': 'contributor'}]})
 
     info = service.sys_info_impl()
 
-    assert info['supporter_status'] == {'badges': [{'kind': 'supporter'}]}
+    assert info['supporter_status'] == {'badges': [{'kind': 'supporter'}, {'kind': 'contributor'}]}
     assert SysInfoEntry.model_validate(info).supporter_status.badges[0].kind == 'supporter'
+    assert SysInfoEntry.model_validate(info).supporter_status.badges[1].kind == 'contributor'
 
 
 def test_dashboard_survives_unavailable_supporter_status(monkeypatch):

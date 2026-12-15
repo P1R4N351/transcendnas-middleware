@@ -18,7 +18,7 @@ class WebUIMainDashboardSysInfoArgs(BaseModel):
 
 
 class SupporterBadge(BaseModel):
-    kind: Literal['supporter']
+    kind: Literal['supporter', 'contributor']
 
 
 class SupporterStatus(BaseModel):
