@@ -26,3 +26,11 @@ def test_unrelated_acl_modes_are_untouched():
     task = {'direction': 'PULL', 'path': '/mnt/orchid/users'}
     assert nextcloud_rsync_acl_dataset(task, [dataset(task['path'], mode='PASSTHROUGH')]) is None
     assert nextcloud_rsync_acl_dataset(task, [dataset(task['path'], acltype='POSIX')]) is None
+
+
+
+def test_live_dataset_mountpoint_string_is_supported():
+    task = {'direction': 'PULL', 'path': '/mnt/orchid/users'}
+    dataset_record = dataset('/mnt/orchid/users')
+    dataset_record['mountpoint'] = '/mnt/orchid/users'
+    assert nextcloud_rsync_acl_dataset(task, [dataset_record]) == 'orchid/users'
