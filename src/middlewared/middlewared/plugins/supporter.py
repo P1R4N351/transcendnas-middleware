@@ -94,10 +94,6 @@ class SupporterService(Service):
                 result = merge_verified_revocations(stored, revocations, ISSUER_PUBLIC_KEYS)
             except InvalidSupporterReceipt as exc:
                 raise CallError(f'Invalid supporter revocation: {exc}') from exc
-            try:
-                receipts = await self._stored_receipts()
-            except Exception:
-                self.logger.warning('Unable to read local supporter receipts after revocation')
-                receipts = []
+            receipts = await self._stored_receipts()
             await self.middleware.call('keyvalue.set', REVOCATIONS_KEY, result)
             return {'badges': verified_badges(receipts, ISSUER_PUBLIC_KEYS, revocations=result)}
