@@ -55,6 +55,39 @@ def _enclosure_id(name):
     return 'sysfs-' + hashlib.sha256(name.encode()).hexdigest()[:16]
 
 
+def _mini_r_enclosure(enclosures):
+    """Present the two Mini R SGPIO controllers as its twelve front bays."""
+    if len(enclosures) != 2 or sum(item['front_slots'] for item in enclosures) != 12:
+        return enclosures
+
+    # SGPIO controller addresses are decimal SCSI tuples. Lexical sorting
+    # would place controller 16 before controller 8 and move every bay.
+    try:
+        ordered = sorted(enclosures, key=lambda item: tuple(int(part) for part in item['name'].split(':')))
+    except ValueError:
+        return enclosures
+    slots = {}
+    for item in ordered:
+        for bay in (item['elements']['Array Device Slot'][key] for key in sorted(item['elements']['Array Device Slot'])):
+            slots[len(slots) + 1] = bay
+
+    return [{
+        **ordered[0],
+        # Retain the existing Mini R enclosure identity across the upgrade.
+        'id': '3000000000000001',
+        'name': 'AHCI SGPIOEnclosure 2.00',
+        'model': 'MINI-R',
+        'controller': True,
+        'vendor': 'AHCI',
+        'product': 'SGPIOEnclosure',
+        'revision': '2.00',
+        'front_slots': 12,
+        'status': [next((value for value in ('UNRECOV', 'CRIT', 'NON-CRIT')
+                         if any(value in item['status'] for item in ordered)), 'OK')],
+        'elements': {'Array Device Slot': slots},
+    }]
+
+
 def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
     """Read only kernel-enumerated bays. A missing class means no SES inventory."""
     if product_name is None:
@@ -135,7 +168,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
             'elements': {'Array Device Slot': slots},
             'label': '',
         })
-    return enclosures
+    return _mini_r_enclosure(enclosures) if mini_r else enclosures
 
 
 def set_generic_slot_light(enclosure_id, slot, status, root=SYSFS_ENCLOSURES, product_name=None):

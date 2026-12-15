@@ -109,14 +109,30 @@ class GenericEnclosureTests(unittest.TestCase):
                     bay.mkdir()
                     (bay / 'slot').write_text(str(slot))
                     phantom = name == '16:0:0:0' and slot < 3
-                    (bay / 'status').write_text('unknown' if phantom else 'not installed')
+                    dev = {('8:0:0:0', 0): 'sda', ('8:0:0:0', 1): 'sdb',
+                           ('8:0:0:0', 2): 'sdc', ('16:0:0:0', 4): 'sdd',
+                           ('16:0:0:0', 5): 'sde', ('16:0:0:0', 6): 'sdf'}.get((name, slot))
+                    if dev:
+                        (bay / 'device' / 'block' / dev).mkdir(parents=True)
+                    (bay / 'status').write_text('unknown' if phantom else 'OK' if dev else 'not installed')
                     (bay / 'locate').write_text('0')
             result = generic_enclosures(root, 'TRUENAS-MINI-R')
-            self.assertEqual(len(result), 2)
-            self.assertEqual(sum(item['front_slots'] for item in result), 12)
-            slots = {item['name']: set(item['elements']['Array Device Slot']) for item in result}
-            self.assertEqual(slots['8:0:0:0'], set(range(8)))
-            self.assertEqual(slots['16:0:0:0'], set(range(3, 7)))
+            self.assertEqual(len(result), 1)
+            enclosure = result[0]
+            self.assertEqual(enclosure['id'], '3000000000000001')
+            self.assertEqual(enclosure['model'], 'MINI-R')
+            self.assertEqual(enclosure['front_slots'], 12)
+            slots = enclosure['elements']['Array Device Slot']
+            self.assertEqual(set(slots), set(range(1, 13)))
+            self.assertEqual([slots[n]['original']['slot'] for n in range(1, 13)],
+                             list(range(8)) + list(range(3, 7)))
+            self.assertEqual([slots[n]['original']['enclosure_id'] for n in range(1, 13)],
+                             [helper['_enclosure_id']('8:0:0:0')] * 8 +
+                             [helper['_enclosure_id']('16:0:0:0')] * 4)
+            self.assertEqual([slots[n]['dev'] for n in range(1, 13)],
+                             ['sda', 'sdb', 'sdc', None, None, None, None, None,
+                              None, 'sdd', 'sde', 'sdf'])
+            self.assertTrue(all(not slot['supports_identify_light'] for slot in slots.values()))
 
 
 if __name__ == '__main__':
