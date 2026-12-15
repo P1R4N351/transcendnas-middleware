@@ -8,7 +8,7 @@ from datetime import datetime
 
 from middlewared.service import CallError, private, Service
 
-from .state_utils import DatasetDefaults, Status
+from .state_utils import DatasetDefaults, Status, datasets_to_skip_for_snapshot_on_backup
 from .utils import applications_ds_name, BACKUP_NAME_PREFIX
 
 
@@ -32,7 +32,8 @@ class DockerService(Service):
         stopped = False
         try:
             job.set_progress(35, 'Stopping Apps for a consistent move')
-            await self.middleware.call('service.stop', 'docker')
+            if not await self.middleware.call('service.stop', 'docker'):
+                raise CallError('Could not stop Docker for a consistent Apps move')
             stopped = True
             await self.middleware.call('docker.state.set_status', Status.MIGRATING.value)
             old_mount_job = await self.middleware.call('docker.fs_manage.umount')
@@ -40,6 +41,17 @@ class DockerService(Service):
                 await old_mount_job.wait()
                 if old_mount_job.error:
                     raise CallError(f'Could not unmount source Apps dataset: {old_mount_job.error}')
+
+            # The initial backup records which apps were running, but its
+            # snapshot may precede writes made before Docker stopped. Refresh
+            # that same backup name while Apps are quiesced so restore_backup
+            # rolls back to the consistent final data, not the early snapshot.
+            backup_snapshot = f'{source_dataset}@{BACKUP_NAME_PREFIX}{backup_name}'
+            await self.middleware.call('zfs.snapshot.delete', backup_snapshot, {'recursive': True})
+            await self.middleware.call(
+                'zettarepl.create_recursive_snapshot_with_exclude', source_dataset,
+                f'{BACKUP_NAME_PREFIX}{backup_name}', datasets_to_skip_for_snapshot_on_backup(source_dataset),
+            )
 
             job.set_progress(45, 'Copying Apps data to the selected pool')
             await self.middleware.call('zfs.dataset.create', {
@@ -81,7 +93,8 @@ class DockerService(Service):
                 # failing. Stop it and release that mount while the destination is
                 # still the configured pool, then return to the original pool.
                 try:
-                    await self.middleware.call('service.stop', 'docker')
+                    if not await self.middleware.call('service.stop', 'docker'):
+                        raise CallError('Could not stop Docker to release the destination')
                     target_mount_job = await self.middleware.call('docker.fs_manage.umount')
                     if target_mount_job:
                         await target_mount_job.wait()

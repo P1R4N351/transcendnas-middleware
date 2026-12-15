@@ -2,13 +2,6 @@ Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: truenas
 Source: http://www.truenas.com
 
-Files: usr/lib/netdata/python.d/smart_log.chart.py
-Copyright: ilyam8, vorph1, geNASis contributors
-License: GPL-3.0-or-later
- This software is licensed under the GNU General Public License,
- version 3 or (at your option) any later version. The full license text
- is available in /usr/share/common-licenses/GPL-3.
-
 Files: *
 Copyright: iXsystems Inc. dba TrueNAS
 License: BSD-3-Clause
@@ -24,7 +17,7 @@ Comment: Imported from Netdata v1.46.3 to retain the CPU temperature collector.
  Source: https://github.com/netdata/netdata/blob/v1.46.3/src/collectors/python.d.plugin/python_modules/third_party/lm_sensors.py
 
 Files: usr/lib/netdata/python.d/smart_log.chart.py
-Copyright: ilyam8, vorph1
+Copyright: ilyam8, vorph1, geNASis contributors
 License: GPL-3.0-or-later
 
 License: GPL-3.0-or-later

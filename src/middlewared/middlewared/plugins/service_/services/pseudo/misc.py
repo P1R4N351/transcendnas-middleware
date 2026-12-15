@@ -95,6 +95,35 @@ class NfsMountdService(PseudoServiceBase):
         await systemd_unit("nfs-mountd", "stop")
 
 
+class NVMETargetService(PseudoServiceBase):
+    name = "nvmet"
+    etc = ["nvmet"]
+    reloadable = True
+
+    async def start(self):
+        await self.middleware.call("nvmet.global.start")
+
+    async def stop(self):
+        await self.middleware.call("nvmet.global.stop")
+
+    async def reload(self):
+        pass
+
+    async def become_active(self):
+        if await self.middleware.call("nvmet.global.running"):
+            await self.middleware.call("etc.generate", self.name)
+        else:
+            await self.start()
+
+    async def get_state(self):
+        return ServiceState(await self.middleware.call("nvmet.global.running"), [])
+
+    async def failure_logs(self):
+        if (await self.middleware.call("nvmet.global.config"))["kernel"]:
+            return ""
+        return await self.middleware.call("service.failure_logs", "nvmf")
+
+
 class NtpdService(SimpleService):
     name = "ntpd"
 

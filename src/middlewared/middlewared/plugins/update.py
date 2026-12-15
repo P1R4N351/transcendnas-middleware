@@ -24,8 +24,9 @@ def parse_train_name(name):
     if len(parts) >= 3 and parts[0].lower() == 'genasis':
         return [parts[1], '-'.join(parts[2:])]
     if len(parts) >= 4 and parts[0] == 'TrueNAS' and parts[1] == 'SCALE':
-        # Existing installations can still carry the legacy four-part train.
         return [parts[2], '-'.join(parts[3:])]
+    if len(parts) >= 3 and parts[0] == 'TrueNAS':
+        return [parts[1], '-'.join(parts[2:])]
     raise ValueError(f'Invalid update train: {name!r}')
 
 
@@ -144,7 +145,7 @@ class UpdateService(Service):
         trains_data = self.middleware.call_sync('update.get_trains_data')
         current_train = trains_data['current_train']
         trains = trains_data['trains']
-        selected = None
+        selected = data['upd_train']
         for name, train in list(trains.items()):
             try:
                 result = compare_trains(current_train, name)
@@ -165,8 +166,6 @@ class UpdateService(Service):
                 trains.pop(name)
                 continue
 
-            if not selected and data['upd_train'] == name:
-                selected = data['upd_train']
             if name in trains_data['trains_redirection']:
                 trains.pop(name)
                 continue
@@ -174,7 +173,7 @@ class UpdateService(Service):
             selected = trains_data['trains_redirection'][selected]
         if not trains:
             trains[current_train] = {'description': 'geNASis: manual update files'}
-        if selected not in trains:
+        if not selected:
             selected = current_train if current_train in trains else next(iter(trains))
         return {
             'trains': trains,
@@ -200,25 +199,24 @@ class UpdateService(Service):
             trains['trains'].get(train, {}).get('profile'), data['upd_profile']
         ):
             raise CallError('Train does not match the selected update profile.', errno.EINVAL)
-        if train != trains['selected']:
-            if train not in trains['trains']:
-                raise CallError('Invalid train name.', errno.ENOENT)
+        if train not in trains['trains']:
+            raise CallError('Invalid train name.', errno.ENOENT)
 
-            try:
-                result = compare_trains(trains['current'], train)
-            except ValueError as e:
-                self.logger.warning(
-                    "Failed to compare trains %r and %r", trains['current'], train, exc_info=True
-                )
-                raise CallError('Invalid train name.', errno.EINVAL) from e
-            else:
-                if result in BAD_UPGRADES:
-                    raise CallError(BAD_UPGRADES[result])
+        try:
+            result = compare_trains(trains['current'], train)
+        except ValueError as e:
+            self.logger.warning(
+                "Failed to compare trains %r and %r", trains['current'], train, exc_info=True
+            )
+            raise CallError('Invalid train name.', errno.EINVAL) from e
+        else:
+            if result in BAD_UPGRADES:
+                raise CallError(BAD_UPGRADES[result])
 
-            if data['upd_train'] != train:
-                self.middleware.call_sync('datastore.update', 'system.update', data['id'], {
-                    'upd_train': train
-                })
+        if data['upd_train'] != train:
+            self.middleware.call_sync('datastore.update', 'system.update', data['id'], {
+                'upd_train': train
+            })
 
         return True
 
@@ -282,6 +280,8 @@ class UpdateService(Service):
         elif train not in trains['trains']:
             raise CallError('Invalid train name.', errno.ENOENT)
 
+        if train not in trains['trains']:
+            return {'status': 'UNAVAILABLE'}
         return self.middleware.call_sync('update.check_train', train)
 
     @accepts(Str('path', null=True, default=None), roles=['SYSTEM_UPDATE_READ'])
@@ -332,6 +332,8 @@ class UpdateService(Service):
             else:
                 train = trains['selected']
 
+            if train not in trains['trains']:
+                raise CallError('No qualifying update on the selected train')
             update = await self.middleware.call('update.download_update', job, train, location, 50)
             if not update:
                 raise CallError('No update available')
@@ -352,6 +354,8 @@ class UpdateService(Service):
         Download updates using selected train.
         """
         train = self.middleware.call_sync('update.get_trains')['selected']
+        if train not in self.middleware.call_sync('update.get_trains')['trains']:
+            raise CallError('No qualifying update on the selected train')
         location = self.middleware.call_sync('update.get_update_location')
 
         return self.middleware.call_sync('update.download_update', job, train, location, 100)

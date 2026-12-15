@@ -23,7 +23,7 @@ class DockerService(Service):
         audit_extended=lambda target_pool: target_pool,
         roles=['DOCKER_WRITE'],
     )
-    @job(lock='docker_backup_to_pool')
+    @job(lock='docker_update')
     async def backup_to_pool(self, job, target_pool):
         """Copy Apps to another pool, incrementally refreshing a prior copy."""
         config = await self.middleware.call('docker.config')
@@ -58,7 +58,8 @@ class DockerService(Service):
         was_running = service['state'] == 'RUNNING'
         job.set_progress(10, 'Taking a consistent Apps snapshot')
         if was_running:
-            await self.middleware.call('service.stop', 'docker')
+            if not await self.middleware.call('service.stop', 'docker'):
+                raise CallError('Could not stop Docker for a consistent Apps snapshot')
         try:
             snapshot = await self.middleware.call('zfs.snapshot.create', {
                 'dataset': source_dataset,
@@ -67,7 +68,8 @@ class DockerService(Service):
             })
         finally:
             if was_running:
-                await self.middleware.call('service.start', 'docker')
+                if not await self.middleware.call('service.start', 'docker'):
+                    raise CallError('Apps snapshot completed, but Docker failed to restart')
 
         job.set_progress(45, 'Copying Apps dataset to target pool')
         replication = await self.middleware.call('replication.run_onetime', {

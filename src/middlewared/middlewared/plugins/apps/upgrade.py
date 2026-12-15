@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import logging
 import os
 import subprocess
@@ -11,6 +14,7 @@ from middlewared.api.current import (
     AppUpgradeArgs, AppUpgradeResult, AppUpgradeSummaryArgs, AppUpgradeSummaryResult,
 )
 from middlewared.service import CallError, job, private, Service, ValidationErrors
+from middlewared.plugins.catalog.utils import IX_APP_NAME
 
 from .compose_utils import compose_action
 from .ix_apps.lifecycle import add_context_to_values, get_current_app_config, update_app_config
@@ -22,6 +26,15 @@ from .utils import get_upgrade_snap_name
 
 
 logger = logging.getLogger('app_lifecycle')
+
+
+def image_only_upgrade(app):
+    """Use the image path when no newer catalog version is available."""
+    return app['custom_app'] or (
+        app['metadata']['name'] == IX_APP_NAME and
+        app['image_updates_available'] and
+        app['latest_version'] == app['version']
+    )
 
 
 class AppService(Service):
@@ -85,7 +98,7 @@ class AppService(Service):
         if app['upgrade_available'] is False:
             raise CallError(f'No upgrade available for {app_name!r}')
 
-        if app['custom_app']:
+        if image_only_upgrade(app):
             job.set_progress(20, 'Pulling app images')
             try:
                 self.middleware.call_sync('app.pull_images_internal', app_name, app, {'redeploy': True})
@@ -173,7 +186,7 @@ class AppService(Service):
         if app['upgrade_available'] is False:
             raise CallError(f'No upgrade available for {app_name!r}')
 
-        if app['custom_app']:
+        if image_only_upgrade(app):
             return {
                 'latest_version': app['version'],
                 'latest_human_version': app['human_version'],

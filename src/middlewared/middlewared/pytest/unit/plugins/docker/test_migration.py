@@ -42,6 +42,8 @@ class Middleware:
         self.calls.append((name, args))
         if name == 'docker.backup':
             return Job()
+        if name == 'service.stop':
+            return True
         if name == 'zfs.snapshot.create':
             return {'id': 'oldpool/ix-apps@migration'}
         if name == 'replication.run_onetime':
@@ -68,11 +70,14 @@ def test_move_preserves_original_pool_and_backup():
     calls = [name for name, _ in middleware.calls]
     replication = next(args[0] for name, args in middleware.calls if name == 'replication.run_onetime')
     assert middleware.pool == 'newpool'
-    assert calls.index('service.stop') < calls.index('zfs.snapshot.create') < calls.index('datastore.update')
+    assert calls.index('service.stop') < calls.index('zfs.snapshot.delete')
+    assert calls.index('zfs.snapshot.delete') < calls.index('zettarepl.create_recursive_snapshot_with_exclude')
+    assert calls.index('zettarepl.create_recursive_snapshot_with_exclude') < calls.index('zfs.snapshot.create')
+    assert calls.index('zfs.snapshot.create') < calls.index('datastore.update')
     assert len(replication['also_include_naming_schema']) == 2
     assert 'mount' not in replication  # Default mounts the destination for backup restore.
     assert 'docker.delete_backup' not in calls
-    assert 'zfs.snapshot.delete' not in calls
+    assert calls.count('zfs.snapshot.delete') == 1
     assert job.progress[-1][0] == 95
 
 
