@@ -99,6 +99,8 @@ class AppService(Service):
             raise CallError(f'No upgrade available for {app_name!r}')
 
         if image_only_upgrade(app) and options['app_version'] == 'latest':
+            if options['values']:
+                raise CallError('Configuration values cannot be changed by an image-only upgrade')
             job.set_progress(20, 'Pulling app images')
             try:
                 self.middleware.call_sync('app.pull_images_internal', app_name, app, {'redeploy': True})

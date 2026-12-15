@@ -55,15 +55,19 @@ def _enclosure_id(name):
     return 'sysfs-' + hashlib.sha256(name.encode()).hexdigest()[:16]
 
 
+MINI_R_ONBOARD_IDS = frozenset({'8:0:0:0', '16:0:0:0'})
+
+
 def _mini_r_enclosure(enclosures):
     """Present the two Mini R SGPIO controllers as its twelve front bays."""
-    if len(enclosures) != 2 or sum(item['front_slots'] for item in enclosures) != 12:
+    onboard = [item for item in enclosures if item['name'] in MINI_R_ONBOARD_IDS]
+    if len(onboard) != 2 or sum(item['front_slots'] for item in onboard) != 12:
         return enclosures
 
     # SGPIO controller addresses are decimal SCSI tuples. Lexical sorting
     # would place controller 16 before controller 8 and move every bay.
     try:
-        ordered = sorted(enclosures, key=lambda item: tuple(int(part) for part in item['name'].split(':')))
+        ordered = sorted(onboard, key=lambda item: tuple(int(part) for part in item['name'].split(':')))
     except ValueError:
         return enclosures
     slots = {}
@@ -85,7 +89,7 @@ def _mini_r_enclosure(enclosures):
         'status': [next((value for value in ('UNRECOV', 'CRIT', 'NON-CRIT')
                          if any(value in item['status'] for item in ordered)), 'OK')],
         'elements': {'Array Device Slot': slots},
-    }]
+    }] + [item for item in enclosures if item['name'] not in MINI_R_ONBOARD_IDS]
 
 
 def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
@@ -106,6 +110,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
             children = sorted((p for p in device.iterdir() if p.is_dir()), key=lambda p: p.name)
         except OSError:
             continue
+        onboard_mini_r = mini_r and device.name in MINI_R_ONBOARD_IDS
         for fallback, child in enumerate(children, 1):
             if not (child / 'slot').exists() and not (child / 'device').exists():
                 continue
@@ -114,7 +119,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
             dev = _block_device(child)
             # The Mini R SGPIO controllers enumerate three unused unknown
             # components in addition to its twelve physical drive bays.
-            if mini_r and raw_status == 'unknown' and dev is None:
+            if onboard_mini_r and raw_status == 'unknown' and dev is None:
                 continue
             if number in slots:
                 continue
@@ -126,8 +131,8 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
                 'descriptor': child.name,
                 'status': status,
                 'dev': dev,
-                'supports_identify_light': not mini_r and light_value in ('0', '1'),
-                'drive_bay_light_status': None if mini_r else 'ON' if light_value == '1' else 'OFF' if light_value == '0' else None,
+                'supports_identify_light': not onboard_mini_r and light_value in ('0', '1'),
+                'drive_bay_light_status': None if onboard_mini_r else 'ON' if light_value == '1' else 'OFF' if light_value == '0' else None,
                 'is_front': True,
                 'is_top': False,
                 'is_rear': False,

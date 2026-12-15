@@ -135,5 +135,31 @@ class GenericEnclosureTests(unittest.TestCase):
             self.assertTrue(all(not slot['supports_identify_light'] for slot in slots.values()))
 
 
+    def test_mini_r_external_enclosure_keeps_its_bays_and_light(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'enclosure'
+            for name, count in (('8:0:0:0', 8), ('16:0:0:0', 4)):
+                for number in range(count):
+                    bay = root / name / f'Slot {number:02d}'
+                    bay.mkdir(parents=True)
+                    (bay / 'slot').write_text(str(number))
+                    (bay / 'status').write_text('not installed')
+                    (bay / 'locate').write_text('0')
+            external = root / '4:0:0:0' / 'Slot 00'
+            external.mkdir(parents=True)
+            (external / 'slot').write_text('1')
+            (external / 'status').write_text('unknown')
+            (external / 'locate').write_text('0')
+            result = generic_enclosures(root, 'TRUENAS-MINI-R')
+            self.assertEqual(len(result), 2)
+            self.assertEqual(result[0]['id'], '3000000000000001')
+            self.assertEqual(result[0]['front_slots'], 12)
+            extra = result[1]
+            self.assertEqual(extra['name'], '4:0:0:0')
+            self.assertTrue(extra['elements']['Array Device Slot'][1]['supports_identify_light'])
+            set_generic_slot_light(extra['id'], 1, 'ON', root, 'TRUENAS-MINI-R')
+            self.assertEqual((external / 'locate').read_text(), '1')
+
+
 if __name__ == '__main__':
     unittest.main()

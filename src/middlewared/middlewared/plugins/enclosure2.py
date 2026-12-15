@@ -19,7 +19,7 @@ class Enclosure2Service(Service):
     @filterable(roles=['ENCLOSURE_READ'])
     async def query(self, filters, options):
         labels = await self.middleware.call('enclosure.label.get_all')
-        enclosures = generic_enclosures()
+        enclosures = await self.middleware.run_in_thread(generic_enclosures)
         for enclosure in enclosures:
             enclosure['label'] = labels.get(enclosure['id'], '')
         return filter_list(enclosures, filters, options)
