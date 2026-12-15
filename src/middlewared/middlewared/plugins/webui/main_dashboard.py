@@ -1,3 +1,10 @@
+"""
+AI-NOTICE:Schema-Version=0.1
+AI-NOTICE:License=GPL-3.0-only
+AI-NOTICE:Project=genasis
+AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+"""
+
 from datetime import datetime, timezone
 from time import clock_gettime, CLOCK_MONOTONIC_RAW, time
 
@@ -33,11 +40,18 @@ class WebUIMainDashboardService(Service):
         else:
             hostname = nc[0]['gc_hostname_b']
 
+        try:
+            supporter_status = self.middleware.call_sync('supporter.status')
+        except Exception:
+            self.logger.warning('Unable to read local supporter status for dashboard')
+            supporter_status = {'badges': []}
+
         return {
             'platform': platform,
             'version': sw_info()['version'],
             'codename': sw_info()['codename'],
             'license': self.middleware.call_sync('system.license'),
+            'supporter_status': supporter_status,
             'system_serial': dmi['system-serial-number'],
             'hostname': hostname,
             'uptime_seconds': clock_gettime(CLOCK_MONOTONIC_RAW),
