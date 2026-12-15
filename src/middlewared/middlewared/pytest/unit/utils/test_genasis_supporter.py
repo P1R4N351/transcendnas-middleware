@@ -13,6 +13,7 @@ from middlewared.utils.genasis_supporter import (
     InvalidSupporterReceipt, merge_verified_receipts, merge_verified_revocations, verified_badges,
     verify_supporter_receipt, verify_supporter_revocation,
 )
+from middlewared.utils import genasis_supporter
 
 
 NOW = 1797280000
@@ -85,6 +86,20 @@ def test_distinct_purchases_stack_but_replays_do_not(signer):
     with pytest.raises(InvalidSupporterReceipt, match='associated with another payment'):
         merge_verified_receipts([first], [signed(private_key,
             payment_ref='payment_9876543210987654')], keys, NOW)
+
+
+def test_renewal_succeeds_when_predecessor_expires_during_merge(signer, monkeypatch):
+    private_key, keys = signer
+    old = signed(private_key, expires_at=NOW + 2)
+    renewal = signed(private_key, expires_at=NOW + 200)
+    verify = genasis_supporter.verify_supporter_receipt
+    times = iter((NOW + 1, NOW + 2, NOW + 2))
+
+    def verify_at_advancing_time(receipt, public_keys, now):
+        return verify(receipt, public_keys, next(times) if now is None else now)
+
+    monkeypatch.setattr(genasis_supporter, 'verify_supporter_receipt', verify_at_advancing_time)
+    assert merge_verified_receipts([old], [renewal], keys) == [renewal]
 
 
 @pytest.mark.parametrize('change', [

@@ -176,7 +176,7 @@ def merge_verified_receipts(stored, incoming, public_keys, now=None, revocations
     Existing invalid entries are discarded. An exact reimport is idempotent;
     a valid reissue can replace the stored token for the same purchase.
     """
-    by_id, by_payment = {}, {}
+    by_id, by_payment, by_identity = {}, {}, {}
     revoked_ids, revoked_payments = _revoked_identities(revocations, public_keys, now)
     for old in stored:
         try:
@@ -187,6 +187,7 @@ def merge_verified_receipts(stored, incoming, public_keys, now=None, revocations
             continue
         by_id[identity['receipt_id']] = old
         by_payment[identity['payment_ref']] = identity['receipt_id']
+        by_identity[identity['receipt_id']] = identity
 
     for receipt in incoming:
         identity = verify_supporter_receipt(receipt, public_keys, now)
@@ -195,12 +196,12 @@ def merge_verified_receipts(stored, incoming, public_keys, now=None, revocations
             raise InvalidSupporterReceipt('this purchase has been revoked')
         if payment_ref in by_payment and by_payment[payment_ref] != receipt_id:
             raise InvalidSupporterReceipt('a different receipt already represents this payment')
-        if receipt_id in by_id:
-            previous = verify_supporter_receipt(by_id[receipt_id], public_keys, now)
-            if previous['payment_ref'] != payment_ref:
+        if receipt_id in by_identity:
+            if by_identity[receipt_id]['payment_ref'] != payment_ref:
                 raise InvalidSupporterReceipt('receipt ID is already associated with another payment')
         by_id[receipt_id] = receipt
         by_payment[payment_ref] = receipt_id
+        by_identity[receipt_id] = identity
     return list(by_id.values())
 
 
