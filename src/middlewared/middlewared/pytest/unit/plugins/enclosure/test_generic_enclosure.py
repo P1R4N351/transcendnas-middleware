@@ -65,5 +65,59 @@ class GenericEnclosureTests(unittest.TestCase):
             self.assertEqual(generic_enclosures(Path(directory) / 'missing'), [])
 
 
+    def test_mini_r_preserves_zero_slot_and_excludes_non_bays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'enclosure'
+            first = root / '8:0:0:0' / 'Slot 00'
+            phantom = root / '16:0:0:0' / 'Slot 00'
+            (first / 'device' / 'block' / 'sda').mkdir(parents=True)
+            phantom.mkdir(parents=True)
+            (first / 'slot').write_text('0\n')
+            (first / 'status').write_text('OK\n')
+            (first / 'locate').write_text('0\n')
+            (phantom / 'slot').write_text('0\n')
+            (phantom / 'status').write_text('unknown\n')
+            (phantom / 'locate').write_text('0\n')
+
+            result = generic_enclosures(root, 'TRUENAS-MINI-R')
+            self.assertEqual(len(result), 1)
+            bay = result[0]['elements']['Array Device Slot'][0]
+            self.assertEqual(bay['dev'], 'sda')
+            self.assertFalse(bay['supports_identify_light'])
+            with self.assertRaises(ValueError):
+                set_generic_slot_light(result[0]['id'], 0, 'ON', root, 'TRUENAS-MINI-R')
+
+            generic = generic_enclosures(root, 'GENERIC')
+            self.assertEqual(sum(item['front_slots'] for item in generic), 2)
+            physical = next(item for item in generic if item['elements']['Array Device Slot'][0]['dev'] == 'sda')
+            set_generic_slot_light(physical['id'], 0, 'ON', root, 'GENERIC')
+            self.assertEqual((first / 'locate').read_text(), '1')
+            self.assertEqual((phantom / 'locate').read_text(), '0\n')
+
+
+    def test_mini_r_live_shape_twelve_bays_across_sysfs_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root = base / 'class' / 'enclosure'
+            root.mkdir(parents=True)
+            for name, count in (('8:0:0:0', 8), ('16:0:0:0', 7)):
+                target = base / 'devices' / name
+                target.mkdir(parents=True)
+                (root / name).symlink_to(target, target_is_directory=True)
+                for slot in range(count):
+                    bay = target / f'Slot {slot:02d}'
+                    bay.mkdir()
+                    (bay / 'slot').write_text(str(slot))
+                    phantom = name == '16:0:0:0' and slot < 3
+                    (bay / 'status').write_text('unknown' if phantom else 'not installed')
+                    (bay / 'locate').write_text('0')
+            result = generic_enclosures(root, 'TRUENAS-MINI-R')
+            self.assertEqual(len(result), 2)
+            self.assertEqual(sum(item['front_slots'] for item in result), 12)
+            slots = {item['name']: set(item['elements']['Array Device Slot']) for item in result}
+            self.assertEqual(slots['8:0:0:0'], set(range(8)))
+            self.assertEqual(slots['16:0:0:0'], set(range(3, 7)))
+
+
 if __name__ == '__main__':
     unittest.main()

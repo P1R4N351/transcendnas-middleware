@@ -15,7 +15,7 @@ __all__ = ['EnclosureSetSlotStatusArgs', 'EnclosureSetSlotStatusResult']
 
 class EnclosureSetSlotStatusData(BaseModel):
     enclosure_id: str
-    slot: Annotated[int, Field(ge=1)]
+    slot: Annotated[int, Field(ge=0)]
     status: Literal['ON', 'OFF', 'CLEAR']
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 SYSFS_ENCLOSURES = Path('/sys/class/enclosure')
+PRODUCT_NAME = Path('/sys/class/dmi/id/product_name')
 SLOT_STATUS = {
     'OK': 'OK',
     'critical': 'Critical',
@@ -38,7 +39,7 @@ def _slot_number(path, fallback):
         number = int(value)
     except ValueError:
         return fallback
-    return number if number > 0 else fallback
+    return number if number >= 0 else fallback
 
 
 def _block_device(path):
@@ -54,8 +55,11 @@ def _enclosure_id(name):
     return 'sysfs-' + hashlib.sha256(name.encode()).hexdigest()[:16]
 
 
-def generic_enclosures(root=SYSFS_ENCLOSURES):
+def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
     """Read only kernel-enumerated bays. A missing class means no SES inventory."""
+    if product_name is None:
+        product_name = _read_text(PRODUCT_NAME)
+    mini_r = product_name == "TRUENAS-MINI-R"
     try:
         devices = sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name)
     except OSError:
@@ -73,20 +77,24 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
             if not (child / 'slot').exists() and not (child / 'device').exists():
                 continue
             number = _slot_number(child, fallback)
-            while number in slots:
-                number += 1
             raw_status = _read_text(child / 'status', 'unknown')
+            dev = _block_device(child)
+            # The Mini R SGPIO controllers enumerate three unused unknown
+            # components in addition to its twelve physical drive bays.
+            if mini_r and raw_status == 'unknown' and dev is None:
+                continue
+            if number in slots:
+                continue
             status = SLOT_STATUS.get(raw_status, 'Unknown')
             conditions.add(ENCLOSURE_STATUS.get(raw_status, 'OK'))
-            dev = _block_device(child)
             locate = child / 'locate'
             light_value = _read_text(locate, '')
             slots[number] = {
                 'descriptor': child.name,
                 'status': status,
                 'dev': dev,
-                'supports_identify_light': light_value in ('0', '1'),
-                'drive_bay_light_status': 'ON' if light_value == '1' else 'OFF' if light_value == '0' else None,
+                'supports_identify_light': not mini_r and light_value in ('0', '1'),
+                'drive_bay_light_status': None if mini_r else 'ON' if light_value == '1' else 'OFF' if light_value == '0' else None,
                 'is_front': True,
                 'is_top': False,
                 'is_rear': False,
@@ -130,14 +138,14 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
     return enclosures
 
 
-def set_generic_slot_light(enclosure_id, slot, status, root=SYSFS_ENCLOSURES):
+def set_generic_slot_light(enclosure_id, slot, status, root=SYSFS_ENCLOSURES, product_name=None):
     """Write a kernel-enumerated locate attribute and verify its readback."""
-    if not isinstance(enclosure_id, str) or not isinstance(slot, int) or isinstance(slot, bool) or slot < 1:
+    if not isinstance(enclosure_id, str) or not isinstance(slot, int) or isinstance(slot, bool) or slot < 0:
         raise ValueError('Invalid enclosure or slot')
     if status not in ('ON', 'OFF', 'CLEAR'):
         raise ValueError('Invalid drive-bay light status')
 
-    enclosure = next((item for item in generic_enclosures(root) if item['id'] == enclosure_id), None)
+    enclosure = next((item for item in generic_enclosures(root, product_name) if item['id'] == enclosure_id), None)
     if enclosure is None:
         raise ValueError('Enclosure is unavailable')
     bay = enclosure['elements']['Array Device Slot'].get(slot)
