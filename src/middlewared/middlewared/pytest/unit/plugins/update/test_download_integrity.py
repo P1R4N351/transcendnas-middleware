@@ -89,6 +89,7 @@ class DownloadIntegrityTest(unittest.TestCase):
     def test_valid_partial_response_resumes(self):
         partial = self.image[:8]
         (self.location / 'update.sqsh').write_bytes(partial)
+        (self.location / 'update.sqsh.sha256').write_text(self.info['checksum'] + '\n')
         self.assertTrue(self.run_download(Response(
             self.image[8:], status=206,
             content_range=f'bytes 8-{len(self.image) - 1}/{len(self.image)}',
@@ -98,9 +99,17 @@ class DownloadIntegrityTest(unittest.TestCase):
 
     def test_server_ignoring_range_replaces_partial_file(self):
         (self.location / 'update.sqsh').write_bytes(self.image[:8])
+        (self.location / 'update.sqsh.sha256').write_text(self.info['checksum'] + '\n')
         self.assertTrue(self.run_download(Response(self.image)))
         self.assertEqual((self.location / 'update.sqsh').read_bytes(), self.image)
         self.assertEqual(self.request_headers['Range'], 'bytes=8-')
+
+    def test_other_release_prefix_is_discarded(self):
+        (self.location / 'update.sqsh').write_bytes(b'other-rele')
+        (self.location / 'update.sqsh.sha256').write_text('old-checksum\n')
+        self.assertTrue(self.run_download(Response(self.image)))
+        self.assertEqual(self.request_headers['Range'], 'bytes=0-')
+        self.assertEqual((self.location / 'update.sqsh').read_bytes(), self.image)
 
     def test_same_size_corruption_is_removed(self):
         with self.assertRaisesRegex(RuntimeError, 'checksum mismatch'):

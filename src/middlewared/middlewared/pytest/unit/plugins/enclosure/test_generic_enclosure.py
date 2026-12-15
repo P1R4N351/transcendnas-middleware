@@ -28,27 +28,27 @@ class GenericEnclosureTests(unittest.TestCase):
             (bay_two / 'slot').write_text('2\n')
             (bay_two / 'status').write_text('not installed\n')
 
-            result = generic_enclosures(root)
+            result = generic_enclosures(root, 'GENERIC')
             self.assertEqual(len(result), 1)
             enclosure = result[0]
             self.assertEqual(enclosure['model'], 'GENERIC')
             self.assertEqual(enclosure['front_slots'], 2)
-            self.assertEqual(enclosure['id'], generic_enclosures(root)[0]['id'])
+            self.assertEqual(enclosure['id'], generic_enclosures(root, 'GENERIC')[0]['id'])
             self.assertEqual(enclosure['elements']['Array Device Slot'][1]['dev'], 'sda')
             self.assertIsNone(enclosure['elements']['Array Device Slot'][2]['dev'])
             self.assertEqual(enclosure['elements']['Array Device Slot'][2]['status'], 'Not installed')
             self.assertEqual(enclosure['status'], ['OK'])
             self.assertTrue(enclosure['elements']['Array Device Slot'][1]['supports_identify_light'])
-            set_generic_slot_light(enclosure['id'], 1, 'ON', root)
+            set_generic_slot_light(enclosure['id'], 1, 'ON', root, 'GENERIC')
             self.assertEqual((bay_one / 'locate').read_text(), '1')
-            set_generic_slot_light(enclosure['id'], 1, 'CLEAR', root)
+            set_generic_slot_light(enclosure['id'], 1, 'CLEAR', root, 'GENERIC')
             self.assertEqual((bay_one / 'locate').read_text(), '0')
             with self.assertRaises(ValueError):
-                set_generic_slot_light(enclosure['id'], 2, 'ON', root)
+                set_generic_slot_light(enclosure['id'], 2, 'ON', root, 'GENERIC')
             with self.assertRaises(ValueError):
-                set_generic_slot_light(enclosure['id'], 1, 'INVALID', root)
+                set_generic_slot_light(enclosure['id'], 1, 'INVALID', root, 'GENERIC')
             with self.assertRaises(ValueError):
-                set_generic_slot_light('../etc', 1, 'ON', root)
+                set_generic_slot_light('../etc', 1, 'ON', root, 'GENERIC')
 
     def test_critical_bay_sets_enclosure_health(self):
         with tempfile.TemporaryDirectory() as directory:

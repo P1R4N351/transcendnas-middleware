@@ -17,8 +17,12 @@ class Enclosure2Service(Service):
         private = True
 
     @filterable(roles=['ENCLOSURE_READ'])
-    def query(self, filters, options):
-        return filter_list(generic_enclosures(), filters, options)
+    async def query(self, filters, options):
+        labels = await self.middleware.call('enclosure.label.get_all')
+        enclosures = generic_enclosures()
+        for enclosure in enclosures:
+            enclosure['label'] = labels.get(enclosure['id'], '')
+        return filter_list(enclosures, filters, options)
 
     @api_method(EnclosureSetSlotStatusArgs, EnclosureSetSlotStatusResult, roles=['ENCLOSURE_WRITE'])
     def set_slot_status(self, data):

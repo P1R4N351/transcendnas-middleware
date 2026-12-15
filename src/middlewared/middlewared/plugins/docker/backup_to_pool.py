@@ -8,6 +8,7 @@ from middlewared.api import api_method
 from middlewared.api.current import DockerBackupToPoolArgs, DockerBackupToPoolResult
 from middlewared.service import CallError, job, Service, ValidationErrors
 
+from .state_utils import Status
 from .utils import applications_ds_name
 
 BACKUP_SOURCE_PROPERTY = 'org.genasis:apps-backup-source'
@@ -59,16 +60,27 @@ class DockerService(Service):
         job.set_progress(10, 'Taking a consistent Apps snapshot')
         if was_running:
             if not await self.middleware.call('service.stop', 'docker'):
+                running = await self.middleware.call('service.started', 'docker')
+                await self.middleware.call('docker.state.set_status',
+                                           Status.RUNNING.value if running else Status.FAILED.value)
                 raise CallError('Could not stop Docker for a consistent Apps snapshot')
+        snapshot_error = None
         try:
             snapshot = await self.middleware.call('zfs.snapshot.create', {
                 'dataset': source_dataset,
                 'naming_schema': schema,
                 'recursive': True,
             })
+        except Exception as error:
+            snapshot_error = error
+            raise
         finally:
             if was_running:
                 if not await self.middleware.call('service.start', 'docker'):
+                    if snapshot_error is not None:
+                        raise CallError(
+                            f'Apps snapshot failed: {snapshot_error}; Docker also failed to restart'
+                        ) from snapshot_error
                     raise CallError('Apps snapshot completed, but Docker failed to restart')
 
         job.set_progress(45, 'Copying Apps dataset to target pool')
@@ -97,20 +109,12 @@ class DockerService(Service):
                 'properties': {BACKUP_SOURCE_PROPERTY: {'value': source_pool}},
             })
         except Exception as error:
-            if not existing_target:
-                # The source and its snapshot are retained. Remove only a new
-                # destination created by this job, so a retry is not blocked by
-                # an unmarked incomplete copy.
-                try:
-                    created_target = await self.middleware.call('zfs.dataset.query', [['id', '=', target_dataset]], {
-                        'extra': {'retrieve_children': False, 'retrieve_properties': False},
-                    })
-                    if created_target:
-                        await self.middleware.call('zfs.dataset.delete', target_dataset, {'recursive': True})
-                except Exception as cleanup_error:
-                    raise CallError(
-                        f'Apps copy failed: {error}; incomplete destination {target_dataset!r} '
-                        f'could not be removed: {cleanup_error}. Source remains active.'
-                    ) from error
-            raise
+            # Replication creates the target itself. A different replication may
+            # have won the race after our initial query, so ownership is unknown.
+            # Leave that dataset intact for inspection rather than delete data
+            # this job did not prove it created.
+            raise CallError(
+                f'Apps copy failed: {error}. Source and snapshot remain; inspect '
+                f'{target_dataset!r} before retrying.'
+            ) from error
         job.set_progress(100, 'Apps dataset copied; active pool unchanged')

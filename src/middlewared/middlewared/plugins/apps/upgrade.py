@@ -98,7 +98,7 @@ class AppService(Service):
         if app['upgrade_available'] is False:
             raise CallError(f'No upgrade available for {app_name!r}')
 
-        if image_only_upgrade(app):
+        if image_only_upgrade(app) and options['app_version'] == 'latest':
             job.set_progress(20, 'Pulling app images')
             try:
                 self.middleware.call_sync('app.pull_images_internal', app_name, app, {'redeploy': True})
@@ -186,7 +186,7 @@ class AppService(Service):
         if app['upgrade_available'] is False:
             raise CallError(f'No upgrade available for {app_name!r}')
 
-        if image_only_upgrade(app):
+        if image_only_upgrade(app) and options['app_version'] == 'latest':
             return {
                 'latest_version': app['version'],
                 'latest_human_version': app['human_version'],
