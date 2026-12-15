@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import contextlib
 from datetime import datetime
 import glob
@@ -5,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import sqlite3
 import subprocess
 import tarfile
 import tempfile
@@ -34,6 +39,30 @@ DATABASE_NAME = os.path.basename(FREENAS_DATABASE)
 PWENC_SECRET_NAME = os.path.basename(PWENC_FILE_SECRET)
 CONFIGURATION_UPLOAD_REBOOT_REASON = 'Configuration upload'
 CONFIGURATION_RESET_REBOOT_REASON = 'Configuration reset'
+
+
+def ensure_no_external_only_kmip_keys(database):
+    """Reject a restored configuration that this image cannot unlock."""
+    checks = (
+        ("storage_encrypteddataset", "kmip_uid", "encryption_key"),
+        ("storage_disk", "disk_kmip_uid", "disk_passwd"),
+        ("system_advanced", "adv_kmip_uid", "adv_sed_passwd"),
+    )
+    with contextlib.closing(sqlite3.connect(f"{pathlib.Path(database).resolve().as_uri()}?mode=ro", uri=True)) as conn:
+        for table, uid, secret in checks:
+            columns = {row[1] for row in conn.execute(f'PRAGMA table_info("{table}")')}
+            if not columns:
+                continue
+            if not {uid, secret} <= columns:
+                raise CallError(f"Cannot check external KMIP state in {table}")
+            if conn.execute(
+                f'SELECT 1 FROM "{table}" WHERE "{uid}" IS NOT NULL AND "{uid}" != ? '
+                f'AND ("{secret}" IS NULL OR "{secret}" = ?) LIMIT 1', ("", ""),
+            ).fetchone():
+                raise CallError(
+                    f"Cannot upload configuration: {table} has a key stored only in external KMIP. "
+                    "Export or migrate the key before using this image."
+                )
 
 
 class ConfigService(Service):
@@ -161,6 +190,8 @@ class ConfigService(Service):
                 raise CallError(
                     f'Uploaded TrueNAS database file is not valid:\n{p.stderr}'
                 )
+
+            ensure_no_external_only_kmip_keys(found_db_file)
 
             # now copy uploaded files/dirs to respective location
             send_to_remote = []
