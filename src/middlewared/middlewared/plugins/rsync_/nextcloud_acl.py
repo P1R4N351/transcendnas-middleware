@@ -18,11 +18,12 @@ def nextcloud_rsync_acl_dataset(task, datasets):
         return None
 
     for dataset in datasets:
-        mountpoint = dataset.get('mountpoint') or {}
+        mountpoint = dataset.get('mountpoint')
+        mountpoint_value = mountpoint.get('value') if isinstance(mountpoint, dict) else mountpoint
         acltype = dataset.get('acltype') or {}
         aclmode = dataset.get('aclmode') or {}
         if (
-            mountpoint.get('value') == destination
+            mountpoint_value == destination
             and acltype.get('value') == 'NFSV4'
             and aclmode.get('value') == 'RESTRICTED'
         ):
