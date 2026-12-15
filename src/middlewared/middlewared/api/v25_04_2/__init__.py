@@ -29,6 +29,7 @@ from .disk import *  # noqa
 from .docker import *  # noqa
 from .docker_network import *  # noqa
 from .enclosure_label import *  # noqa
+from .enclosure_set_slot_status import *  # noqa
 from .fc import *  # noqa
 from .fc_host import *  # noqa
 from .fcport import *  # noqa

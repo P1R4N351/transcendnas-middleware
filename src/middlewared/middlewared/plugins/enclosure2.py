@@ -3,10 +3,12 @@
 # AI-NOTICE:Project=genasis
 """Generic enclosure API without model-specific layout claims."""
 
+from middlewared.api import api_method
+from middlewared.api.current import EnclosureSetSlotStatusArgs, EnclosureSetSlotStatusResult
 from middlewared.service import Service, filterable
 from middlewared.service_exception import CallError
 from middlewared.utils import filter_list
-from middlewared.utils.enclosure_sysfs import generic_enclosures
+from middlewared.utils.enclosure_sysfs import generic_enclosures, set_generic_slot_light
 
 
 class Enclosure2Service(Service):
@@ -18,5 +20,9 @@ class Enclosure2Service(Service):
     def query(self, filters, options):
         return filter_list(generic_enclosures(), filters, options)
 
+    @api_method(EnclosureSetSlotStatusArgs, EnclosureSetSlotStatusResult, roles=['ENCLOSURE_WRITE'])
     def set_slot_status(self, data):
-        raise CallError('Drive-bay identification is unavailable in this build')
+        try:
+            set_generic_slot_light(data['enclosure_id'], data['slot'], data['status'])
+        except (ValueError, OSError) as error:
+            raise CallError(str(error)) from error

@@ -80,12 +80,13 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
             conditions.add(ENCLOSURE_STATUS.get(raw_status, 'OK'))
             dev = _block_device(child)
             locate = child / 'locate'
+            light_value = _read_text(locate, '')
             slots[number] = {
                 'descriptor': child.name,
                 'status': status,
                 'dev': dev,
-                'supports_identify_light': False,
-                'drive_bay_light_status': 'ON' if _read_text(locate) == '1' else 'OFF' if locate.exists() else None,
+                'supports_identify_light': light_value in ('0', '1'),
+                'drive_bay_light_status': 'ON' if light_value == '1' else 'OFF' if light_value == '0' else None,
                 'is_front': True,
                 'is_top': False,
                 'is_rear': False,
@@ -127,3 +128,24 @@ def generic_enclosures(root=SYSFS_ENCLOSURES):
             'label': '',
         })
     return enclosures
+
+
+def set_generic_slot_light(enclosure_id, slot, status, root=SYSFS_ENCLOSURES):
+    """Write a kernel-enumerated locate attribute and verify its readback."""
+    if not isinstance(enclosure_id, str) or not isinstance(slot, int) or isinstance(slot, bool) or slot < 1:
+        raise ValueError('Invalid enclosure or slot')
+    if status not in ('ON', 'OFF', 'CLEAR'):
+        raise ValueError('Invalid drive-bay light status')
+
+    enclosure = next((item for item in generic_enclosures(root) if item['id'] == enclosure_id), None)
+    if enclosure is None:
+        raise ValueError('Enclosure is unavailable')
+    bay = enclosure['elements']['Array Device Slot'].get(slot)
+    if bay is None or not bay['supports_identify_light']:
+        raise ValueError('Drive-bay identification is unavailable')
+    # Both path components come from sysfs enumeration, never from client input.
+    locate = root / enclosure['name'] / bay['descriptor'] / 'locate'
+    expected = '1' if status == 'ON' else '0'
+    locate.write_text(expected)
+    if _read_text(locate) != expected:
+        raise OSError('Drive-bay light did not accept the requested state')

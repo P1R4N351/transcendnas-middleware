@@ -9,7 +9,9 @@ from pathlib import Path
 
 
 HELPER = Path(__file__).resolve().parents[4] / 'utils' / 'enclosure_sysfs.py'
-generic_enclosures = runpy.run_path(str(HELPER))['generic_enclosures']
+helper = runpy.run_path(str(HELPER))
+generic_enclosures = helper['generic_enclosures']
+set_generic_slot_light = helper['set_generic_slot_light']
 
 
 class GenericEnclosureTests(unittest.TestCase):
@@ -36,7 +38,17 @@ class GenericEnclosureTests(unittest.TestCase):
             self.assertIsNone(enclosure['elements']['Array Device Slot'][2]['dev'])
             self.assertEqual(enclosure['elements']['Array Device Slot'][2]['status'], 'Not installed')
             self.assertEqual(enclosure['status'], ['OK'])
-            self.assertFalse(enclosure['elements']['Array Device Slot'][1]['supports_identify_light'])
+            self.assertTrue(enclosure['elements']['Array Device Slot'][1]['supports_identify_light'])
+            set_generic_slot_light(enclosure['id'], 1, 'ON', root)
+            self.assertEqual((bay_one / 'locate').read_text(), '1')
+            set_generic_slot_light(enclosure['id'], 1, 'CLEAR', root)
+            self.assertEqual((bay_one / 'locate').read_text(), '0')
+            with self.assertRaises(ValueError):
+                set_generic_slot_light(enclosure['id'], 2, 'ON', root)
+            with self.assertRaises(ValueError):
+                set_generic_slot_light(enclosure['id'], 1, 'INVALID', root)
+            with self.assertRaises(ValueError):
+                set_generic_slot_light('../etc', 1, 'ON', root)
 
     def test_critical_bay_sets_enclosure_health(self):
         with tempfile.TemporaryDirectory() as directory:
