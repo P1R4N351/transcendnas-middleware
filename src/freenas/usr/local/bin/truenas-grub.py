@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=GPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 import math
 import os
 import json
@@ -6,7 +10,6 @@ import logging
 
 from middlewared.utils.serial import serial_port_choices
 from middlewared.utils.db import query_config_table
-from middlewared.utils.vendor import Vendors
 from middlewared.utils.memory import get_memory_info
 
 logger = logging.getLogger(__name__)
@@ -19,10 +22,10 @@ if __name__ == "__main__":
     advanced = query_config_table("system_advanced", prefix="adv_")
     kernel_extra_options = advanced.get("kernel_extra_options") or ""
 
-    vendor = Vendors.TRUENAS_SCALE
+    vendor = "geNASis"
     try:
         with open("/data/.vendor", "r") as f:
-            vendor = json.loads(f.read()).get("name", Vendors.TRUENAS_SCALE)
+            vendor = json.loads(f.read()).get("name", "geNASis")
     except FileNotFoundError:
         pass
     except Exception:
