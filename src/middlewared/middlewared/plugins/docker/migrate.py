@@ -30,6 +30,7 @@ class DockerService(Service):
 
         switched = False
         stopped = False
+        destination_created = False
         try:
             job.set_progress(35, 'Stopping Apps for a consistent move')
             if not await self.middleware.call('service.stop', 'docker'):
@@ -59,6 +60,7 @@ class DockerService(Service):
                 'type': 'FILESYSTEM',
                 'properties': DatasetDefaults.create_time_props('ix-apps'),
             })
+            destination_created = True
             snapshot = await self.middleware.call('zfs.snapshot.create', {
                 'dataset': source_dataset,
                 'naming_schema': migration_schema,
@@ -115,6 +117,17 @@ class DockerService(Service):
                     raise CallError(
                         f'Apps move failed: {error}; source recovery also failed: {recovery_error}. '
                         f'The original pool {old_config["pool"]!r} and backup {backup_name!r} remain.'
+                    ) from error
+            if destination_created and not switched:
+                # This operation created the destination; source data and its
+                # final snapshot are still present. Discard an incomplete copy
+                # so a retry can use the same pool without manual intervention.
+                try:
+                    await self.middleware.call('zfs.dataset.delete', target_dataset, {'recursive': True})
+                except Exception as cleanup_error:
+                    raise CallError(
+                        f'Apps move failed: {error}; incomplete destination {target_dataset!r} '
+                        f'could not be removed: {cleanup_error}. Original pool remains active.'
                     ) from error
             raise
 

@@ -86,13 +86,31 @@ class DockerService(Service):
             'only_from_scratch': not bool(existing_target),
             'mount': False,
         })
-        await replication.wait()
-        if replication.error:
-            raise CallError(
-                f'Apps pool copy failed; source remains active and snapshot {snapshot["id"]!r} is retained: '
-                f'{replication.error}'
-            )
-        await self.middleware.call('zfs.dataset.update', target_dataset, {
-            'properties': {BACKUP_SOURCE_PROPERTY: {'value': source_pool}},
-        })
+        try:
+            await replication.wait()
+            if replication.error:
+                raise CallError(
+                    f'Apps pool copy failed; source remains active and snapshot {snapshot["id"]!r} is retained: '
+                    f'{replication.error}'
+                )
+            await self.middleware.call('zfs.dataset.update', target_dataset, {
+                'properties': {BACKUP_SOURCE_PROPERTY: {'value': source_pool}},
+            })
+        except Exception as error:
+            if not existing_target:
+                # The source and its snapshot are retained. Remove only a new
+                # destination created by this job, so a retry is not blocked by
+                # an unmarked incomplete copy.
+                try:
+                    created_target = await self.middleware.call('zfs.dataset.query', [['id', '=', target_dataset]], {
+                        'extra': {'retrieve_children': False, 'retrieve_properties': False},
+                    })
+                    if created_target:
+                        await self.middleware.call('zfs.dataset.delete', target_dataset, {'recursive': True})
+                except Exception as cleanup_error:
+                    raise CallError(
+                        f'Apps copy failed: {error}; incomplete destination {target_dataset!r} '
+                        f'could not be removed: {cleanup_error}. Source remains active.'
+                    ) from error
+            raise
         job.set_progress(100, 'Apps dataset copied; active pool unchanged')

@@ -90,6 +90,7 @@ def test_copy_failure_restarts_original_pool_without_switch():
     assert 'docker.restore_backup' not in calls
     assert 'docker.setup.status_change' in calls
     assert 'docker.delete_backup' not in calls
+    assert calls.count('zfs.dataset.delete') == 1
 
 
 def test_restore_failure_releases_destination_and_returns_to_original_pool():
