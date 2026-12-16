@@ -1,3 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=truenas-middleware
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from middlewared.api import api_method
 from middlewared.api.current import (
     AppImageEntry, AppImagePullArgs, AppImagePullResult, AppImageDeleteArgs, AppImageDeleteResult,
@@ -35,6 +40,10 @@ class AppImageService(CRUDService):
                     'id', ('repo_tags', []), ('repo_digests', []), 'size', 'created', 'author', 'comment',
                 )
             }
+            # Docker leaves these metadata fields null for many valid images.
+            # The API contract requires strings, including for locally built images.
+            config['author'] = config['author'] or ''
+            config['comment'] = config['comment'] or ''
             config.update({
                 'dangling': len(config['repo_tags']) == 1 and config['repo_tags'][0] == '<none>:<none>',
                 'update_available': any(update_cache[r] for r in config['repo_tags']),
