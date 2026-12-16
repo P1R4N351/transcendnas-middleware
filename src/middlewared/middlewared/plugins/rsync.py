@@ -551,11 +551,12 @@ class RsyncTaskService(TaskPathService, TaskStateMixin):
 
     @private
     @contextlib.contextmanager
-    def commandline(self, id_):
+    def commandline(self, id_, rsync=None):
         """
         Helper method to generate the rsync command avoiding code duplication.
         """
-        rsync = self.middleware.call_sync('rsynctask.get_instance', id_)
+        if rsync is None:
+            rsync = self.middleware.call_sync('rsynctask.get_instance', id_)
         path = shlex.quote(rsync['path'])
 
         with contextlib.ExitStack() as exit_stack:
@@ -673,7 +674,7 @@ class RsyncTaskService(TaskPathService, TaskStateMixin):
                         f'Nextcloud profile: set aclmode=PASSTHROUGH on {selected} before rsync\n'.encode()
                     )
 
-        with self.commandline(id_) as commandline:
+        with self.commandline(id_, rsync) as commandline:
             cp = run_command_with_user_context(
                 commandline, rsync['user'], output=False, callback=lambda v: job.logs_fd.write(v),
             )
