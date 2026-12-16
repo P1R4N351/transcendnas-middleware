@@ -17,7 +17,7 @@ Comment: Imported from Netdata v1.46.3 to retain the CPU temperature collector.
  Source: https://github.com/netdata/netdata/blob/v1.46.3/src/collectors/python.d.plugin/python_modules/third_party/lm_sensors.py
 
 Files: usr/lib/netdata/python.d/smart_log.chart.py
-Copyright: ilyam8, vorph1, geNASis contributors
+Copyright: ilyam8, vorph1, Transcend Spectrum Inc.
 License: GPL-3.0-or-later
 
 License: GPL-3.0-or-later

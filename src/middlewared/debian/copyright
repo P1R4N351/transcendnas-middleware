@@ -7,7 +7,7 @@ Copyright: 2024 iX Engineering <dev@ixsystems.net>
 License: BSD-2-Clause
 
 Files: middlewared/plugins/failover.py middlewared/plugins/enclosure2.py middlewared/plugins/system/identity.py
-Copyright: 2026 geNASis contributors
+Copyright: 2026 Transcend Spectrum Inc.
 License: AGPL-3.0-or-later
  This software is licensed under the GNU Affero General Public License,
  version 3 or (at your option) any later version. The full license text
