@@ -136,6 +136,26 @@ class GenericEnclosureTests(unittest.TestCase):
             self.assertTrue(all(not slot['supports_identify_light'] for slot in slots.values()))
 
 
+    def test_mini_r_shifted_scsi_ids_keep_twelve_bays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'enclosure'
+            for name, count in (('9:0:0:0', 8), ('17:0:0:0', 7)):
+                device = root / name / 'device'
+                device.mkdir(parents=True)
+                (device / 'vendor').write_text('AHCI\n')
+                (device / 'model').write_text('SGPIO Enclosure\n')
+                for number in range(count):
+                    bay = root / name / f'Slot {number:02d}'
+                    bay.mkdir()
+                    (bay / 'slot').write_text(str(number))
+                    (bay / 'status').write_text('unknown' if name.startswith('17:') and number < 3 else 'not installed')
+            result = generic_enclosures(root, 'TRUENAS-MINI-R')
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result[0]['id'], '3000000000000001')
+            self.assertEqual(result[0]['front_slots'], 12)
+            self.assertFalse(any(bay['supports_identify_light'] for bay in
+                                 result[0]['elements']['Array Device Slot'].values()))
+
     def test_mini_r_external_enclosure_keeps_its_bays_and_light(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'enclosure'

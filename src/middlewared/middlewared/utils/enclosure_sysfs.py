@@ -59,9 +59,17 @@ def _enclosure_id(name):
 MINI_R_ONBOARD_IDS = frozenset({'8:0:0:0', '16:0:0:0'})
 
 
-def _mini_r_enclosure(enclosures):
+def _mini_r_onboard_ids(devices):
+    """Discover the Mini R's two AHCI SGPIO controllers across SCSI renumbering."""
+    detected = frozenset(device.name for device in devices
+                         if _read_text(device / 'device' / 'vendor') == 'AHCI'
+                         and _read_text(device / 'device' / 'model') == 'SGPIO Enclosure')
+    return detected if len(detected) == 2 else MINI_R_ONBOARD_IDS
+
+
+def _mini_r_enclosure(enclosures, onboard_ids):
     """Present the two Mini R SGPIO controllers as its twelve front bays."""
-    onboard = [item for item in enclosures if item['name'] in MINI_R_ONBOARD_IDS]
+    onboard = [item for item in enclosures if item['name'] in onboard_ids]
     if len(onboard) != 2 or sum(item['front_slots'] for item in onboard) != 12:
         return enclosures
 
@@ -90,7 +98,7 @@ def _mini_r_enclosure(enclosures):
         'status': [next((value for value in ('UNRECOV', 'CRIT', 'NON-CRIT')
                          if any(value in item['status'] for item in ordered)), 'OK')],
         'elements': {'Array Device Slot': slots},
-    }] + [item for item in enclosures if item['name'] not in MINI_R_ONBOARD_IDS]
+    }] + [item for item in enclosures if item['name'] not in onboard_ids]
 
 
 def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
@@ -103,6 +111,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
     except OSError:
         return []
 
+    onboard_ids = _mini_r_onboard_ids(devices) if mini_r else frozenset()
     enclosures = []
     for device in devices:
         slots = {}
@@ -111,7 +120,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
             children = sorted((p for p in device.iterdir() if p.is_dir()), key=lambda p: p.name)
         except OSError:
             continue
-        onboard_mini_r = mini_r and device.name in MINI_R_ONBOARD_IDS
+        onboard_mini_r = mini_r and device.name in onboard_ids
         for fallback, child in enumerate(children, 1):
             if not (child / 'slot').exists() and not (child / 'device').exists():
                 continue
@@ -174,7 +183,7 @@ def generic_enclosures(root=SYSFS_ENCLOSURES, product_name=None):
             'elements': {'Array Device Slot': slots},
             'label': '',
         })
-    return _mini_r_enclosure(enclosures) if mini_r else enclosures
+    return _mini_r_enclosure(enclosures, onboard_ids) if mini_r else enclosures
 
 
 def set_generic_slot_light(enclosure_id, slot, status, root=SYSFS_ENCLOSURES, product_name=None):
