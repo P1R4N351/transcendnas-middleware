@@ -414,7 +414,10 @@ class RsyncTaskService(TaskPathService, TaskStateMixin):
             'pool.dataset.query', [('id', '=', dataset_id)], {'extra': {'retrieve_children': True, 'flat': False}},
         )
         if selected := nextcloud_rsync_acl_dataset(task, datasets):
-            if not app or not app.authenticated_credentials.has_role('DATASET_WRITE'):
+            credentials = app.authenticated_credentials if app else None
+            if not credentials or not (
+                credentials.has_role('DATASET_WRITE') or credentials.has_role('FULL_ADMIN')
+            ):
                 raise CallError('Changing the destination ACL policy requires DATASET_WRITE', errno.EACCES)
             if datasets[0].get('children'):
                 raise CallError(

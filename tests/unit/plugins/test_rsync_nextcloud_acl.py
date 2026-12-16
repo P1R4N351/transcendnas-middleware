@@ -57,11 +57,15 @@ def test_authorized_task_save_prepares_only_exact_destination():
             raise AssertionError(method)
 
     service = SimpleNamespace(middleware=Middleware())
-    app = SimpleNamespace(authenticated_credentials=SimpleNamespace(has_role=lambda role: role == 'DATASET_WRITE'))
-    asyncio.run(RsyncTaskService._prepare_nextcloud_acl(service, app, {
-        'enabled': True, 'direction': 'PULL', 'path': '/mnt/orchid/users',
-    }))
-    assert ('pool.dataset.update', ('orchid/users', {'aclmode': 'PASSTHROUGH'})) in calls
+    for granted_role in ('DATASET_WRITE', 'FULL_ADMIN'):
+        calls.clear()
+        app = SimpleNamespace(authenticated_credentials=SimpleNamespace(
+            has_role=lambda role: role == granted_role,
+        ))
+        asyncio.run(RsyncTaskService._prepare_nextcloud_acl(service, app, {
+            'enabled': True, 'direction': 'PULL', 'path': '/mnt/orchid/users',
+        }))
+        assert ('pool.dataset.update', ('orchid/users', {'aclmode': 'PASSTHROUGH'})) in calls
 
 
 def test_task_writer_without_dataset_role_cannot_change_acl():
