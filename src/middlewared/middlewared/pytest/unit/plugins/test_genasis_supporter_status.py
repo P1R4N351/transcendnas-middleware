@@ -69,11 +69,15 @@ async def test_revocation_survives_clock_rollback_restart_and_restore(monkeypatc
         await new_service().import_receipts([receipt])
 
 
-def test_issuer_public_key_matches_published_jwk_thumbprint():
-    kid = 'uzzkcWu1knslMSREX4f-1YD4vY0z3cOu5y7W_ZLdecM'
+@pytest.mark.parametrize('kid,x', [
+    ('uzzkcWu1knslMSREX4f-1YD4vY0z3cOu5y7W_ZLdecM',
+     'HGnvejdA6AxjlC5Ws7zxu1wq45KaIXebaec84w19eK0'),
+    ('giWuvSz9qERnLImjNXniTJ7KlKWcCNjw50S7bgsMXnI',
+     '-fo7i7EjWmg_Bfkj2Gry7Wfe9zaNs8ZjYDZxBOIfYII'),
+])
+def test_issuer_public_key_matches_published_jwk_thumbprint(kid, x):
     key = supporter.ISSUER_PUBLIC_KEYS[kid]
-    x = base64.urlsafe_b64encode(key).rstrip(b'=').decode('ascii')
-    assert x == 'HGnvejdA6AxjlC5Ws7zxu1wq45KaIXebaec84w19eK0'
+    assert base64.urlsafe_b64encode(key).rstrip(b'=').decode('ascii') == x
     canonical_jwk = json.dumps({'crv': 'Ed25519', 'kty': 'OKP', 'x': x}, sort_keys=True, separators=(',', ':'))
     thumbprint = base64.urlsafe_b64encode(hashlib.sha256(canonical_jwk.encode()).digest()).rstrip(b'=').decode()
     assert thumbprint == kid
