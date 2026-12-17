@@ -15,13 +15,15 @@ from middlewared.utils.genasis_supporter import (
 )
 
 
-# Public verification key for the dedicated TSI supporter issuer. The private
-# signing key remains outside the appliance. This keyring does not activate any
-# badge without a valid signed receipt imported by an administrator.
-# JWK x: HGnvejdA6AxjlC5Ws7zxu1wq45KaIXebaec84w19eK0
+# Only public verification keys are installed on the appliance. The signing
+# material remains in the issuer's custody, whether used locally or via KMS.
+# A key alone does not activate a badge; an administrator imports signed receipts.
 ISSUER_PUBLIC_KEYS = {
     'uzzkcWu1knslMSREX4f-1YD4vY0z3cOu5y7W_ZLdecM': bytes.fromhex(
         '1c69ef7a3740e80c63942e56b3bcf1bb5c2ae3929a21779b69e73ce30d7d78ad'
+    ),
+    'giWuvSz9qERnLImjNXniTJ7KlKWcCNjw50S7bgsMXnI': bytes.fromhex(
+        'f9fa3b8bb1235a683f05f923d86af2ed67def7368db3c66360367104e21f6082'
     ),
 }
 RECEIPTS_KEY = 'genasis:supporter_receipts'
