@@ -9,6 +9,8 @@ async def check_path_resides_within_volume(verrors, middleware, schema_name, pat
     async wrapper around synchronous general-purpose path validation function
     """
     vol_names = [vol["vol_name"] for vol in await middleware.call("datastore.query", "storage.volume")]
+    # TranscendRAID pools mount at /mnt/<name> too, and may hold shares.
+    vol_names.extend(await middleware.call("transcendraid.pool.share_names"))
     return await middleware.run_in_thread(
         check_path_resides_within_volume_sync,
         verrors, schema_name, path, vol_names, must_be_dir

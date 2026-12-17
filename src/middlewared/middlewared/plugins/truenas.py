@@ -20,6 +20,7 @@ from middlewared.api.current import (
 )
 from middlewared.api import api_method
 
+
 class TrueNASService(Service):
 
     class Config:
@@ -64,7 +65,7 @@ class TrueNASService(Service):
         Legacy API compatibility. Return license information, not an EULA.
         """
         return (
-            '<p>geNASis is an independent storage appliance project. Components are '
+            '<p>TranscendNAS is an independent storage appliance. Components are '
             'distributed under their respective licenses. Consult the source license '
             'files and installed package copyright notices for the applicable terms.</p>'
         )

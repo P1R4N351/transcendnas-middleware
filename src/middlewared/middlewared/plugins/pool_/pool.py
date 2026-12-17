@@ -542,6 +542,11 @@ class PoolService(CRUDService):
             verrors.add('pool_create.name', 'A pool with this name already exists.', errno.EEXIST)
         elif not validate_pool_name(data['name']):
             verrors.add('pool_create.name', 'Invalid pool name', errno.EINVAL)
+        elif data['name'] in await self.middleware.call('transcendraid.pool.names'):
+            verrors.add(
+                'pool_create.name', 'A TranscendRAID pool with this name already exists; both kinds mount '
+                'under /mnt.', errno.EEXIST,
+            )
 
         if not data['topology']['data']:
             verrors.add('pool_create.topology.data', 'At least one data vdev is required')

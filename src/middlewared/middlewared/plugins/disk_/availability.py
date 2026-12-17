@@ -40,6 +40,9 @@ class DiskService(Service):
             for in_use_disk in await self.get_exported_disks(i['groups']):
                 in_use_disks_exported[in_use_disk] = i['name']
 
+        # Disks carrying TranscendRAID partitions are in use even though no zpool claims them.
+        in_use_disks_transcendraid = await self.middleware.call('transcendraid.pool.get_disks')
+
         enc_info = dict()
         for enc in await self.middleware.call('enclosure2.query'):
             for slot, info in filter(lambda x: x[1], enc['elements']['Array Device Slot'].items()):
@@ -85,9 +88,13 @@ class DiskService(Service):
             # disk is in use by a zpool that is currently imported
             i['imported_zpool'] = in_use_disks_imported.get(dname)
 
+            # disk carries partitions of a TranscendRAID pool
+            i['transcendraid_pool'] = in_use_disks_transcendraid.get(dname)
+
             if any((
                 i['imported_zpool'] is not None,
                 i['exported_zpool'] is not None,
+                i['transcendraid_pool'] is not None,
             )):
                 used.append(i)
             else:
@@ -150,7 +157,11 @@ class DiskService(Service):
 
     @private
     async def get_reserved(self):
-        return await self.middleware.call('boot.get_disks') + await self.middleware.call('pool.get_disks')
+        return (
+            await self.middleware.call('boot.get_disks') +
+            await self.middleware.call('pool.get_disks') +
+            list(await self.middleware.call('transcendraid.pool.get_disks'))
+        )
 
     @private
     async def check_disks_availability(self, disks, allow_duplicate_serials):

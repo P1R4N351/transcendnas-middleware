@@ -1,10 +1,71 @@
-<p align="center">
-      <a href="https://discord.gg/Q3St5fPETd"><img alt="Join Discord" src="https://badgen.net/discord/members/Q3St5fPETd/?icon=discord&label=Join%20the%20TrueNAS%20Community" /></a>
- <a href="https://www.truenas.com/community/"><img alt="Join Forums" src="https://badgen.net/badge/Forums/Post%20Now//purple" /></a> 
- <a href="https://jira.ixsystems.com"><img alt="File Issue" src="https://badgen.net/badge/Jira/File%20Issue//red?icon=jira" /></a>
-</p>
+<!--
+AI-NOTICE:Schema-Version=0.1
+AI-NOTICE:License=MPL-2.0
+AI-NOTICE:Project=TranscendNAS
+AI-NOTICE:Repository=https://github.com/P1R4N351/transcendnas-middleware
+-->
 
-TrueNAS Middleware Source Repo
-=============
+# TranscendNAS middleware
 
-Please submit Pull Requests here for consideration to be included in the next major release of TrueNAS. To build this source repository, please refer to the instructions provided at: https://github.com/truenas/truenas-build.
+Storage and system services for [TranscendNAS](https://github.com/P1R4N351/TranscendNAS).
+This tree is the [geNASis](https://github.com/pi0n00r/genasis) middleware, itself
+derived from TrueNAS Community Edition 25.04.2.6 source, with TranscendRAID
+pools added. TranscendNAS is not affiliated with, endorsed by, or supported by
+iXsystems or the TrueNAS project; references to TrueNAS identify source
+provenance.
+
+## TranscendRAID pools
+
+A TranscendRAID pool combines drives of different sizes: each drive is cut
+into zones, every zone is a Linux md RAID array across the drives that reach
+it, and one Btrfs filesystem spans the arrays. It mounts at `/mnt/<name>`
+beside ZFS pools, so NFS and SMB shares can use it. The engine is the
+[`transcend-raid`](https://github.com/P1R4N351/transcend-raid) package.
+
+| Method | Job | Purpose |
+| --- | --- | --- |
+| `transcendraid.pool.query` | | Pools with capacity, health and per-drive survivability |
+| `transcendraid.pool.plan` | | Zone layout and protected capacity for attached disks or hypothetical sizes |
+| `transcendraid.pool.create` | yes | New pool from two or more disks, `SDR` (one drive may fail) or `DDR` (two) |
+| `transcendraid.pool.add_disk` | yes | Grow a pool with a disk of any size |
+| `transcendraid.pool.remove_disk` | yes | Evacuate a drive and release it |
+| `transcendraid.pool.replace_disk` | yes | Replace an attached or failed drive |
+| `transcendraid.pool.set_redundancy` | yes | Convert between `SDR` and `DDR` online |
+| `transcendraid.pool.reprotect` | yes | Rebuild degraded zones on the surviving drives |
+| `transcendraid.pool.scrub` | yes | Btrfs checksum scrub |
+| `transcendraid.pool.monitor` | yes | Health check with automatic re-protection |
+| `transcendraid.pool.assemble` | yes | Assemble and mount a pool from its saved state |
+
+Example from a shell on the appliance:
+
+```sh
+midclt call transcendraid.pool.plan '{"redundancy": "SDR", "disks": ["sdb", "sdc", "sdd"]}'
+midclt call -job transcendraid.pool.create '{"name": "tank", "disks": ["sdb", "sdc", "sdd"]}'
+midclt call transcendraid.pool.query '[["name", "=", "tank"]]' '{"get": true}'
+```
+
+The appliance also:
+
+- treats disks that carry a TranscendRAID partition as in use, so ZFS pool
+  creation and other TranscendRAID pools cannot take them;
+- refuses a ZFS pool name that a TranscendRAID pool already uses, and the
+  reverse, since both mount under `/mnt`;
+- accepts share paths under a mounted TranscendRAID pool;
+- raises alerts for degraded, critical, unmounted pools and for capacity no
+  partner drive can protect yet;
+- runs engine operations in their own systemd units, so a middleware restart
+  does not interrupt a rebuild or an evacuation.
+
+## Tests
+
+```sh
+cd src/middlewared
+PYTHONPATH=. python3 -m pytest middlewared/pytest/unit/plugins/transcendraid
+```
+
+## License
+
+Inherited middleware source keeps its LGPLv3 terms; files authored for
+geNASis keep their AGPL-3.0-or-later notices. Files authored for TranscendNAS
+are MPL-2.0, as each file's header states. No file in this tree is subject to
+separate Enterprise license terms.

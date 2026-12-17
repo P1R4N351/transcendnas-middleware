@@ -37,7 +37,7 @@ class SystemService(Service):
     @accepts(Str('version_str', default=None, required=False))
     @returns(Str('truenas_release_notes_url', null=True))
     def release_notes_url(self, version_str):
-        return 'https://github.com/pi0n00r/genasis/releases'
+        return 'https://github.com/P1R4N351/TranscendNAS/releases'
 
     @private
     def platform(self):
