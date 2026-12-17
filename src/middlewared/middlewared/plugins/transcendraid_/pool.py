@@ -13,6 +13,7 @@ so shares can use it like a ZFS pool.
 """
 import asyncio
 import os
+import subprocess
 import time
 
 from middlewared.api import api_method
@@ -38,6 +39,8 @@ from . import cli, membership
 PROGRESS_POLL_SEC = 5
 # Thirty days of samples. An operation still running after that is awaited without progress updates.
 MAX_PROGRESS_POLLS = 30 * 24 * 60 * 60 // PROGRESS_POLL_SEC
+# Bound on assembling one pool at boot; assembly waits on udev and mdadm, not on data movement.
+ASSEMBLE_TIMEOUT_SEC = 600
 SYSTEMD_RUN = '/usr/bin/systemd-run'
 SYSTEMCTL = '/usr/bin/systemctl'
 TIMER_TEMPLATES = ('transcendraid-monitor@{}.timer', 'transcendraid-scrub@{}.timer')
@@ -66,11 +69,14 @@ class TranscendRAIDPoolService(Service):
             raise CallError(f'TranscendRAID is not installed: {cli.TRANSCENDRAID_BIN} is missing')
 
     @private
-    async def run_tool(self, command, pool=None, options=()):
-        """Run a short, read-only TranscendRAID command and return its JSON report."""
+    async def run_tool(self, command, pool=None, options=(), timeout=None):
+        """Run a short TranscendRAID command in this process and return its JSON report."""
         await self.middleware.run_in_thread(self.require_engine)
         argv = cli.build_argv(command, pool=pool, options=options)
-        proc = await run(argv, check=False, encoding='utf-8', errors='replace')
+        try:
+            proc = await run(argv, check=False, encoding='utf-8', errors='replace', timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise CallError(f'TranscendRAID {command}: no result after {timeout} seconds')
         result = cli.CliResult(proc.returncode, proc.stdout or '', proc.stderr or '')
         try:
             return cli.decode(result)
@@ -113,7 +119,7 @@ class TranscendRAIDPoolService(Service):
     @private
     async def entry(self, name):
         state = await self.middleware.run_in_thread(cli.read_state, name)
-        disks = await self.middleware.run_in_thread(membership.pool_disks, name)
+        disks = await self.middleware.run_in_thread(membership.pool_disks, name, cli.retired_drive_ids(state))
         try:
             status, error = await self.run_tool('status', name), None
         except CallError as e:
@@ -183,7 +189,9 @@ class TranscendRAIDPoolService(Service):
         if len(set(disks)) != len(disks):
             verrors.add(schema, 'Each disk may be listed once')
             return
-        verrors.add_child(schema, await self.middleware.call('disk.check_disks_availability', list(disks), False))
+        availability = await self.middleware.call('disk.check_disks_availability', list(disks), False)
+        for error in availability.errors:
+            verrors.add(schema, error.errmsg, error.errno)
 
     @private
     async def start_timers(self, name):
@@ -382,9 +390,11 @@ class TranscendRAIDPoolService(Service):
 
     @private
     def get_disks(self):
-        """Return {disk name: pool name} for every disk that carries a TranscendRAID partition."""
+        """Return {disk name: pool name} for every disk that serves a TranscendRAID pool."""
         try:
-            return membership.disks_by_pool(cli.pool_names())
+            names = cli.pool_names()
+            retired = {name: cli.retired_drive_ids(cli.read_state(name)) for name in names}
+            return membership.disks_by_pool(names, retired)
         except Exception:
             # Disk listings must keep working; report the fault and claim nothing.
             self.logger.error('TranscendRAID: failed to map pool disks', exc_info=True)
@@ -405,6 +415,26 @@ class TranscendRAIDPoolService(Service):
         return names
 
     @private
+    async def assemble_all(self):
+        """Assemble and mount every pool that is not mounted; log and skip any that fail."""
+        results = {}
+        for name in await self.middleware.run_in_thread(cli.pool_names):
+            state = await self.middleware.run_in_thread(cli.read_state, name)
+            mountpoint = state['mountpoint'] if state else cli.mountpoint_for(name)
+            if await self.middleware.run_in_thread(os.path.ismount, mountpoint):
+                results[name] = 'mounted'
+                continue
+            try:
+                await self.run_tool('assemble', name, ['--mountpoint', mountpoint], timeout=ASSEMBLE_TIMEOUT_SEC)
+            except CallError as e:
+                self.logger.error('TranscendRAID %s: assembly failed: %s', name, e.errmsg)
+                results[name] = f'failed: {e.errmsg}'
+            else:
+                self.logger.info('TranscendRAID %s: assembled and mounted at %s', name, mountpoint)
+                results[name] = 'assembled'
+        return results
+
+    @private
     async def setup_on_boot(self):
         """Mount any pool the boot-time assembly unit left unmounted, then start its timers."""
         for name in await self.middleware.run_in_thread(cli.pool_names):
@@ -419,11 +449,20 @@ class TranscendRAIDPoolService(Service):
             await self.start_timers(name)
 
 
+async def _pool_post_import(middleware, pool):
+    # pool.import_on_boot calls this hook with None once every ZFS pool is imported, before the
+    # sharing hooks (order 0) regenerate their exports. Assembling here means shares on a
+    # TranscendRAID pool find it mounted, without ordering any unit against middlewared.service.
+    if pool is None:
+        await middleware.call('transcendraid.pool.assemble_all')
+
+
 async def _on_system_ready(middleware, event_type, args):
     middleware.create_task(middleware.call('transcendraid.pool.setup_on_boot'))
 
 
 async def setup(middleware):
+    middleware.register_hook('pool.post_import', _pool_post_import, order=-5000, sync=True)
     middleware.event_subscribe('system.ready', _on_system_ready)
     if await middleware.call('system.ready'):
         # The middleware restarted on a running system.

@@ -40,21 +40,26 @@ Example from a shell on the appliance:
 
 ```sh
 midclt call transcendraid.pool.plan '{"redundancy": "SDR", "disks": ["sdb", "sdc", "sdd"]}'
-midclt call -job transcendraid.pool.create '{"name": "tank", "disks": ["sdb", "sdc", "sdd"]}'
+midclt call -j transcendraid.pool.create '{"name": "tank", "disks": ["sdb", "sdc", "sdd"]}'
 midclt call transcendraid.pool.query '[["name", "=", "tank"]]' '{"get": true}'
 ```
 
 The appliance also:
 
-- treats disks that carry a TranscendRAID partition as in use, so ZFS pool
-  creation and other TranscendRAID pools cannot take them;
+- treats disks that serve a TranscendRAID pool as in use, so ZFS pool
+  creation and other TranscendRAID pools cannot take them. A drive that
+  TranscendRAID has replaced or removed is released, unless a removal or
+  reclaim is still pending;
 - refuses a ZFS pool name that a TranscendRAID pool already uses, and the
   reverse, since both mount under `/mnt`;
 - accepts share paths under a mounted TranscendRAID pool;
 - raises alerts for degraded, critical, unmounted pools and for capacity no
   partner drive can protect yet;
 - runs engine operations in their own systemd units, so a middleware restart
-  does not interrupt a rebuild or an evacuation.
+  does not interrupt a rebuild or an evacuation;
+- assembles and mounts TranscendRAID pools at boot from the `pool.post_import`
+  hook, after the ZFS pools are imported and before the sharing services
+  regenerate their exports.
 
 ## Tests
 

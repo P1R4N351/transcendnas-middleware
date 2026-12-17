@@ -27,6 +27,8 @@ DISK_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$')
 # Mirrors min_drives_for_mode() in TranscendRAID's transcend_math.py.
 MIN_DRIVES = {'SDR': 2, 'DDR': 3}
 POOL_STATES = ('PROTECTED', 'DEGRADED', 'CRITICAL', 'RECOVERING')
+# Drive states after which TranscendRAID holds no pool data on the drive.
+RETIRED_STATUSES = ('replaced', 'removed')
 # Upper bound on directory entries read from the state directory. TranscendRAID
 # writes at most a pool file, a lock file and per-zone grow backups per pool.
 MAX_STATE_ENTRIES = 4096
@@ -157,12 +159,30 @@ def _str_or_none(value):
     return value if isinstance(value, str) and value else None
 
 
+def retired_drive_ids(state):
+    """Return the ids of drives the pool no longer uses, or none while a removal or reclaim is pending.
+
+    A replaced or removed drive keeps its labelled partitions; they hold no pool
+    data, so the drive should not stay reserved. During a pending removal or
+    reclaim TranscendRAID may still use released slices, so every labelled
+    drive stays reserved until that finishes.
+    """
+    if not state or state.get('pending_remove') or state.get('pending_reclaim'):
+        return frozenset()
+    return frozenset(
+        str(d.get('drive_id')) for d in state.get('drives', [])
+        if isinstance(d, dict) and d.get('status') in RETIRED_STATUSES
+    )
+
+
 def _drive_view(drive):
     path = _str_or_none(drive.get('path'))
+    # TranscendRAID marks a detached drive's path, e.g. /dev/sdc#detached-d1.
+    attached = bool(path) and path.startswith('/dev/') and '#' not in path
     return {
         'drive_id': str(drive.get('drive_id', '')),
         'path': path,
-        'disk': os.path.basename(path) if path and path.startswith('/dev/') else None,
+        'disk': os.path.basename(path) if attached else None,
         'size': _int(drive.get('size_bytes')),
         'status': str(drive.get('status', 'unknown')),
     }

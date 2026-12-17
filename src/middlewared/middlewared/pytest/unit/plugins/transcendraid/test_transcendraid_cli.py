@@ -188,5 +188,21 @@ def test_pending_remove_flag():
     assert entry['pending_remove'] is True
 
 
+def test_detached_drive_has_no_disk():
+    report = dict(STATUS_REPORT, drives=[{'drive_id': 'd1', 'path': '/dev/sdc#detached-d1', 'size_bytes': 1,
+                                          'status': 'removed'}])
+    view = cli.pool_entry('tank', report, None, set())['drives'][0]
+    assert view['disk'] is None and view['path'] == '/dev/sdc#detached-d1'
+
+
+def test_retired_drive_ids():
+    drives = [{'drive_id': 'd0', 'status': 'replaced'}, {'drive_id': 'd1', 'status': 'removed'},
+              {'drive_id': 'd2', 'status': 'online'}, {'drive_id': 'd3', 'status': 'missing'}]
+    assert cli.retired_drive_ids({'drives': drives}) == {'d0', 'd1'}
+    assert cli.retired_drive_ids({'drives': drives, 'pending_remove': {'drive_id': 'd2'}}) == set()
+    assert cli.retired_drive_ids({'drives': drives, 'pending_reclaim': {'slot': 1}}) == set()
+    assert cli.retired_drive_ids(None) == set()
+
+
 def test_mountpoint_for():
     assert cli.mountpoint_for('tank') == '/mnt/tank'

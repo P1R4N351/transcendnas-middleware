@@ -56,25 +56,34 @@ def parent_disk(partition, sys_class_block=SYS_CLASS_BLOCK):
     return os.path.basename(os.path.dirname(node))
 
 
-def pool_disks(pool, by_partlabel=BY_PARTLABEL, sys_class_block=SYS_CLASS_BLOCK):
-    """Return the set of disk names carrying any partition of ``pool``."""
+def label_drive_id(pool, label):
+    """Return the drive id (``d3``) a ``<pool>_d3_p2`` label names."""
+    return label[len(pool) + 1:].split('_', 1)[0]
+
+
+def pool_disks(pool, exclude=frozenset(), by_partlabel=BY_PARTLABEL, sys_class_block=SYS_CLASS_BLOCK):
+    """Return the set of disk names carrying a partition of ``pool``, skipping drive ids in ``exclude``."""
     disks = set()
-    for partition in pool_partitions(pool, by_partlabel).values():
+    for label, partition in pool_partitions(pool, by_partlabel).items():
+        if label_drive_id(pool, label) in exclude:
+            continue
         disk = parent_disk(partition, sys_class_block)
         if disk is not None:
             disks.add(disk)
     return disks
 
 
-def disks_by_pool(pools, by_partlabel=BY_PARTLABEL, sys_class_block=SYS_CLASS_BLOCK):
+def disks_by_pool(pools, exclude=None, by_partlabel=BY_PARTLABEL, sys_class_block=SYS_CLASS_BLOCK):
     """Return {disk name: pool name} for every listed pool.
 
-    A disk that carries partitions of two pools is reported for the first
-    pool in ``pools`` order; either way it is in use.
+    ``exclude`` maps a pool name to drive ids to skip. A disk that carries
+    partitions of two pools is reported for the first pool in ``pools``
+    order; either way it is in use.
     """
+    exclude = exclude or {}
     owners = {}
     for pool in pools:
-        for disk in sorted(pool_disks(pool, by_partlabel, sys_class_block)):
+        for disk in sorted(pool_disks(pool, exclude.get(pool, frozenset()), by_partlabel, sys_class_block)):
             owners.setdefault(disk, pool)
     return owners
 

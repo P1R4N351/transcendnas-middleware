@@ -63,13 +63,30 @@ def test_parent_disk(block):
 
 
 def test_pool_disks(block):
-    assert membership.pool_disks('tank', block['by_partlabel'], block['sys_class_block']) == {'sdb', 'sdc', 'nvme0n1'}
-    assert membership.pool_disks('absent', block['by_partlabel'], block['sys_class_block']) == set()
+    assert membership.pool_disks('tank', by_partlabel=block['by_partlabel'],
+                                 sys_class_block=block['sys_class_block']) == {'sdb', 'sdc', 'nvme0n1'}
+    assert membership.pool_disks('absent', by_partlabel=block['by_partlabel'],
+                                 sys_class_block=block['sys_class_block']) == set()
+
+
+def test_pool_disks_skips_excluded_drives(block):
+    disks = membership.pool_disks('tank', frozenset({'d0'}), by_partlabel=block['by_partlabel'],
+                                  sys_class_block=block['sys_class_block'])
+    assert disks == {'sdc', 'nvme0n1'}
+
+
+def test_label_drive_id():
+    assert membership.label_drive_id('tank', 'tank_d12_p3') == 'd12'
+    assert membership.label_drive_id('tank_d0', 'tank_d0_d1_p2') == 'd1'
 
 
 def test_disks_by_pool(block):
-    owners = membership.disks_by_pool(['tank', 'tankx'], block['by_partlabel'], block['sys_class_block'])
+    owners = membership.disks_by_pool(['tank', 'tankx'], by_partlabel=block['by_partlabel'],
+                                      sys_class_block=block['sys_class_block'])
     assert owners == {'sdb': 'tank', 'sdc': 'tank', 'nvme0n1': 'tank', 'sde': 'tankx'}
+    owners = membership.disks_by_pool(['tank', 'tankx'], {'tank': frozenset({'d1'})},
+                                      by_partlabel=block['by_partlabel'], sys_class_block=block['sys_class_block'])
+    assert owners == {'sdb': 'tank', 'nvme0n1': 'tank', 'sde': 'tankx'}
 
 
 def test_missing_udev_directory_means_no_members(tmp_path):
