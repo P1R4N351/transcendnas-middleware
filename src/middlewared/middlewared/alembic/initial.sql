@@ -904,7 +904,7 @@ CREATE TABLE "system_advanced" (
 	CONSTRAINT fk_system_advanced_adv_syslog_tls_certificate_authority_id_system_certificateauthority FOREIGN KEY(adv_syslog_tls_certificate_authority_id) REFERENCES system_certificateauthority (id),
 	CONSTRAINT fk_system_advanced_adv_syslog_tls_certificate_id_system_certificate FOREIGN KEY(adv_syslog_tls_certificate_id) REFERENCES system_certificate (id)
 );
-INSERT INTO "system_advanced" VALUES(1,1,0,'ttyS0','9600',0,1,0,0,0,1,1,'','Welcome to TrueNAS',7,0,'user','','F_INFO','','UDP',NULL,NULL,NULL,NULL,0,'[]','',0,'');
+INSERT INTO "system_advanced" VALUES(1,1,0,'ttyS0','9600',0,1,0,0,0,1,1,'','Welcome to geNASis',7,0,'user','','F_INFO','','UDP',NULL,NULL,NULL,NULL,0,'[]','',0,'');
 CREATE TABLE "system_alert" (
 	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 	node VARCHAR(100) NOT NULL,
