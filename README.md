@@ -35,6 +35,7 @@ beside ZFS pools, so NFS and SMB shares can use it. The engine is the
 | `transcendraid.pool.scrub` | yes | Btrfs checksum scrub |
 | `transcendraid.pool.monitor` | yes | Health check with automatic re-protection |
 | `transcendraid.pool.relayout` | yes | Split eligible zones to recover stranded capacity |
+| `transcendraid.pool.destroy` | yes | Unmount, stop arrays, release verified partitions, and remove pool state |
 | `transcendraid.pool.assemble` | yes | Assemble and mount a pool (supports `without_missing` after unclean degraded stop) |
 
 Example from a shell on the appliance:

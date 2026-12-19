@@ -15,7 +15,6 @@ import asyncio
 import os
 import shutil
 import subprocess
-import tempfile
 import time
 
 from middlewared.api import api_method
@@ -29,6 +28,7 @@ from middlewared.api.current import (
     TranscendRAIDPoolSetRedundancyArgs, TranscendRAIDPoolSetRedundancyResult,
     TranscendRAIDPoolAssembleArgs, TranscendRAIDPoolAssembleResult,
     TranscendRAIDPoolRelayoutArgs, TranscendRAIDPoolRelayoutResult,
+    TranscendRAIDPoolDestroyArgs, TranscendRAIDPoolDestroyResult,
     TranscendRAIDPoolReprotectArgs, TranscendRAIDPoolReprotectResult,
     TranscendRAIDPoolScrubArgs, TranscendRAIDPoolScrubResult,
     TranscendRAIDPoolMonitorArgs, TranscendRAIDPoolMonitorResult,
@@ -47,6 +47,8 @@ ASSEMBLE_TIMEOUT_SEC = 600
 SYSTEMD_RUN = '/usr/bin/systemd-run'
 SYSTEMCTL = '/usr/bin/systemctl'
 TIMER_TEMPLATES = ('transcendraid-monitor@{}.timer', 'transcendraid-scrub@{}.timer')
+UNIT_RUN_DIR = '/run/transcendraid'
+MAX_UNIT_DIRS = 256
 
 
 def _pool_lock(args):
@@ -87,6 +89,38 @@ class TranscendRAIDPoolService(Service):
             raise CallError(f'TranscendRAID {command}: {e}')
 
     @private
+    def _sweep_finished_units(self, run_dir=UNIT_RUN_DIR):
+        """Remove output directories for transient units that are no longer active."""
+        assert isinstance(run_dir, str) and run_dir, 'run_dir must be non-empty'
+        if not os.path.isdir(run_dir):
+            return 0
+        removed = 0
+        for name in sorted(os.listdir(run_dir))[:MAX_UNIT_DIRS]:
+            path = os.path.join(run_dir, name)
+            if not os.path.isdir(path):
+                continue
+            proc = subprocess.run([SYSTEMCTL, 'is-active', name], capture_output=True, text=True, check=False)
+            if proc.stdout.strip() in ('active', 'activating', 'reloading'):
+                continue
+            subprocess.run([SYSTEMCTL, 'stop', name], capture_output=True, text=True, check=False)
+            shutil.rmtree(path, ignore_errors=True)
+            removed += 1
+        return removed
+
+    @private
+    def _prepare_unit_dir(self, unit):
+        """Create a mode-0700 directory and mode-0600 stdout/stderr files under UNIT_RUN_DIR."""
+        assert unit and '/' not in unit, 'unit name must be a single segment'
+        os.makedirs(UNIT_RUN_DIR, mode=0o700, exist_ok=True)
+        out_dir = os.path.join(UNIT_RUN_DIR, unit)
+        os.makedirs(out_dir, mode=0o700, exist_ok=True)
+        out_path, err_path = os.path.join(out_dir, 'stdout.json'), os.path.join(out_dir, 'stderr.log')
+        for path in (out_path, err_path):
+            fd = os.open(path, os.O_CREAT | os.O_WRONLY, 0o600)
+            os.close(fd)
+        return out_dir, out_path, err_path
+
+    @private
     async def _poll_unit(self, job, pool, unit, description):
         """Wait for a transient systemd unit while reporting md sync progress."""
         assert pool and unit, 'pool and unit must be non-empty'
@@ -97,12 +131,12 @@ class TranscendRAIDPoolService(Service):
             )
             props = dict(ln.split('=', 1) for ln in (state_proc.stdout or '').splitlines() if '=' in ln)
             if props.get('SubState') in ('exited', 'dead', 'failed') or props.get('ActiveState') in ('inactive', 'failed'):
-                return int(props.get('ExecMainStatus') or -1)
+                return int(props.get('ExecMainStatus') or -1), True
             percent = await self.middleware.run_in_thread(membership.pool_sync_percent, pool)
             if percent is not None:
                 job.set_progress(10 + int(percent * 0.85), f'{description}: md sync {percent:.1f}%')
             await asyncio.sleep(PROGRESS_POLL_SEC)
-        return -1
+        return -1, False
 
     @private
     def _read_unit_file(self, path):
@@ -114,20 +148,14 @@ class TranscendRAIDPoolService(Service):
 
     @private
     async def run_operation(self, job, command, pool, options=(), *, alert_ok=False, description=''):
-        """Run a TranscendRAID operation in a transient systemd unit with file-backed output.
-
-        Avoids `--pipe`, so a middleware restart cannot deliver SIGPIPE to an active operation.
-        """
+        """Run a TranscendRAID operation in a transient systemd unit with restart-safe file output."""
         await self.middleware.run_in_thread(self.require_engine)
+        await self.middleware.run_in_thread(self._sweep_finished_units)
         argv = cli.build_argv(command, pool=pool, options=options)
         unit = f'transcendraid-{pool}-{command}-{time.monotonic_ns()}'
-        out_dir = tempfile.mkdtemp(prefix=f'{unit}-')
-        os.chmod(out_dir, 0o700)
-        out_path, err_path = os.path.join(out_dir, 'stdout.json'), os.path.join(out_dir, 'stderr.log')
+        out_dir, out_path, err_path = await self.middleware.run_in_thread(self._prepare_unit_dir, unit)
+        unit_finished = False
         try:
-            for p in (out_path, err_path):
-                fd = os.open(p, os.O_CREAT | os.O_WRONLY, 0o600)
-                os.close(fd)
             detached = [
                 SYSTEMD_RUN, '--collect', '--quiet', f'--unit={unit}',
                 f'--property=StandardOutput=file:{out_path}',
@@ -137,13 +165,15 @@ class TranscendRAIDPoolService(Service):
             job.set_progress(5, description)
             launch = await run(detached, check=False, encoding='utf-8', errors='replace')
             if launch.returncode != 0:
+                unit_finished = True
                 raise CallError(f'TranscendRAID {command}: failed to start unit: {(launch.stderr or "").strip()}')
-            rc = await self._poll_unit(job, pool, unit, description)
+            rc, unit_finished = await self._poll_unit(job, pool, unit, description)
             stdout = await self.middleware.run_in_thread(self._read_unit_file, out_path)
             stderr = await self.middleware.run_in_thread(self._read_unit_file, err_path)
-            await run([SYSTEMCTL, 'stop', unit], check=False, encoding='utf-8', errors='replace')
         finally:
-            shutil.rmtree(out_dir, ignore_errors=True)
+            if unit_finished:
+                await run([SYSTEMCTL, 'stop', unit], check=False, encoding='utf-8', errors='replace')
+                shutil.rmtree(out_dir, ignore_errors=True)
         try:
             report = cli.decode(cli.CliResult(rc, stdout, stderr), alert_ok=alert_ok)
         except cli.TranscendRAIDCliError as e:
@@ -393,6 +423,50 @@ class TranscendRAIDPoolService(Service):
         await self.run_operation(job, 'relayout', name, description=f'Re-laying out {name}')
         job.set_progress(100, f'Re-laid out {name}')
         return await self.get_instance(name)
+
+    @private
+    async def _shares_using_pool(self, mountpoint):
+        prefix = mountpoint.rstrip('/')
+        hits = []
+        for label, method in (('SMB', 'sharing.smb.query'), ('NFS', 'sharing.nfs.query')):
+            for share in await self.middleware.call(method):
+                path = (share.get('path') or '').rstrip('/')
+                if path == prefix or path.startswith(prefix + '/'):
+                    hits.append(f'{label}: {path}')
+        return hits
+
+    @private
+    async def stop_timers(self, name):
+        units = [template.format(name) for template in TIMER_TEMPLATES]
+        await run([SYSTEMCTL, 'disable', '--now', *units], check=False, encoding='utf-8', errors='replace')
+
+    @api_method(
+        TranscendRAIDPoolDestroyArgs, TranscendRAIDPoolDestroyResult, roles=['POOL_WRITE'],
+        audit='TranscendRAID pool destroy', audit_extended=lambda name, *_: name,
+    )
+    @job(lock=_pool_lock)
+    async def destroy(self, job, name, data):
+        """
+        Unmount a pool, stop its arrays, release verified partitions, and delete its saved state.
+        """
+        await self.require_pool('transcendraid_pool_destroy.name', name)
+        verrors = ValidationErrors()
+        if not data.get('confirm'):
+            verrors.add('transcendraid_pool_destroy.confirm', 'Confirmation is required to destroy a pool')
+        state = await self.middleware.run_in_thread(cli.read_state, name)
+        mountpoint = state['mountpoint'] if state else cli.mountpoint_for(name)
+        shares = await self._shares_using_pool(mountpoint)
+        if shares:
+            verrors.add('transcendraid_pool_destroy.name', f'Remove shares first: {", ".join(shares)}')
+        verrors.check()
+        await self.stop_timers(name)
+        await self.run_operation(job, 'destroy', name, ['--yes'], description=f'Destroying {name}')
+        try:
+            os.rmdir(mountpoint)
+        except OSError:
+            pass
+        job.set_progress(100, f'Destroyed TranscendRAID pool {name}')
+        return True
 
     @api_method(
         TranscendRAIDPoolReprotectArgs, TranscendRAIDPoolReprotectResult, roles=['POOL_WRITE'],

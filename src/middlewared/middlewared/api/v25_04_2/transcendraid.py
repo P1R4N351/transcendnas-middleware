@@ -23,6 +23,7 @@ __all__ = [
     'TranscendRAIDPoolSetRedundancyArgs', 'TranscendRAIDPoolSetRedundancyResult',
     'TranscendRAIDPoolAssembleOptions', 'TranscendRAIDPoolAssembleArgs', 'TranscendRAIDPoolAssembleResult',
     'TranscendRAIDPoolRelayoutArgs', 'TranscendRAIDPoolRelayoutResult',
+    'TranscendRAIDPoolDestroy', 'TranscendRAIDPoolDestroyArgs', 'TranscendRAIDPoolDestroyResult',
     'TranscendRAIDPoolReprotectArgs', 'TranscendRAIDPoolReprotectResult',
     'TranscendRAIDPoolScrubArgs', 'TranscendRAIDPoolScrubResult',
     'TranscendRAIDPoolMonitorArgs', 'TranscendRAIDPoolMonitorResult',
@@ -81,7 +82,7 @@ class TranscendRAIDPoolEntry(BaseModel):
     scrub_due: list[int] = []
     """Zones awaiting a checksum scrub after a dirty degraded start."""
     relayout_gain: int = 0
-    """Additional protected bytes available via `relayout`, or 0.""" 
+    """Additional protected bytes available via `relayout`, or 0."""
     disks: list[str]
     """Disks that carry this pool's partitions."""
     drives: list[TranscendRAIDPoolDrive]
@@ -208,6 +209,20 @@ class TranscendRAIDPoolRelayoutArgs(BaseModel):
 
 class TranscendRAIDPoolRelayoutResult(BaseModel):
     result: TranscendRAIDPoolEntry
+
+
+class TranscendRAIDPoolDestroy(BaseModel):
+    confirm: bool = False
+    """Set true to permanently unmount, stop arrays, release verified partitions, and delete pool state."""
+
+
+class TranscendRAIDPoolDestroyArgs(BaseModel):
+    name: TranscendRAIDPoolName
+    data: TranscendRAIDPoolDestroy
+
+
+class TranscendRAIDPoolDestroyResult(BaseModel):
+    result: bool
 
 
 class TranscendRAIDPoolReprotectArgs(BaseModel):
