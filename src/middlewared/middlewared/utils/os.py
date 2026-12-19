@@ -1,3 +1,9 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
+
 from collections.abc import Generator
 from dataclasses import dataclass
 from functools import cached_property
@@ -53,12 +59,17 @@ def terminate_pid(pid: int, timeout: int = 10, use_pgid: bool = False) -> bool:
         before sending SIGKILL to `pid` if the process doesn't honor
         SIGTERM or takes longer than `timeout` seconds to terminate.
     `use_pgid`: boolean, if true will lookup the process group id of
-        `pid` and apply the same logic.
+        `pid` and apply the same logic. If `pid` still shares the
+        caller's process group, `pid` is signalled directly instead.
     """
     pid_or_pgid, method = pid, kill
     if use_pgid:
-        method = killpg
-        pid_or_pgid = getpgid(pid)
+        # A freshly forked child may still share the caller's process group.
+        # Never signal that group, since it would also kill middlewared.
+        pgid = getpgid(pid)
+        if pgid != getpgid(0):
+            method = killpg
+            pid_or_pgid = pgid
 
     # Send SIGTERM to request the process (group) to terminate
     method(pid_or_pgid, SIGTERM)
