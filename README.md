@@ -1,6 +1,6 @@
 <!--
 AI-NOTICE:Schema-Version=0.1
-AI-NOTICE:License=MPL-2.0
+AI-NOTICE:License=LGPL-3.0 AND AGPL-3.0-or-later AND MPL-2.0
 AI-NOTICE:Project=TranscendNAS
 AI-NOTICE:Repository=https://github.com/P1R4N351/transcendnas-middleware
 -->
@@ -34,7 +34,8 @@ beside ZFS pools, so NFS and SMB shares can use it. The engine is the
 | `transcendraid.pool.reprotect` | yes | Rebuild degraded zones on the surviving drives |
 | `transcendraid.pool.scrub` | yes | Btrfs checksum scrub |
 | `transcendraid.pool.monitor` | yes | Health check with automatic re-protection |
-| `transcendraid.pool.assemble` | yes | Assemble and mount a pool from its saved state |
+| `transcendraid.pool.relayout` | yes | Split eligible zones to recover stranded capacity |
+| `transcendraid.pool.assemble` | yes | Assemble and mount a pool (supports `without_missing` after unclean degraded stop) |
 
 Example from a shell on the appliance:
 
@@ -48,8 +49,8 @@ The appliance also:
 
 - treats disks that serve a TranscendRAID pool as in use, so ZFS pool
   creation and other TranscendRAID pools cannot take them. A drive that
-  TranscendRAID has replaced or removed is released, unless a removal or
-  reclaim is still pending;
+  TranscendRAID has replaced or removed is released, unless a removal,
+  reclaim, replace, reprotect, add, relayout or redundancy conversion is pending;
 - refuses a ZFS pool name that a TranscendRAID pool already uses, and the
   reverse, since both mount under `/mnt`;
 - accepts share paths under a mounted TranscendRAID pool;

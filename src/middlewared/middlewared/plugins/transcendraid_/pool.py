@@ -13,7 +13,9 @@ so shares can use it like a ZFS pool.
 """
 import asyncio
 import os
+import shutil
 import subprocess
+import tempfile
 import time
 
 from middlewared.api import api_method
@@ -26,6 +28,7 @@ from middlewared.api.current import (
     TranscendRAIDPoolReplaceDiskArgs, TranscendRAIDPoolReplaceDiskResult,
     TranscendRAIDPoolSetRedundancyArgs, TranscendRAIDPoolSetRedundancyResult,
     TranscendRAIDPoolAssembleArgs, TranscendRAIDPoolAssembleResult,
+    TranscendRAIDPoolRelayoutArgs, TranscendRAIDPoolRelayoutResult,
     TranscendRAIDPoolReprotectArgs, TranscendRAIDPoolReprotectResult,
     TranscendRAIDPoolScrubArgs, TranscendRAIDPoolScrubResult,
     TranscendRAIDPoolMonitorArgs, TranscendRAIDPoolMonitorResult,
@@ -84,33 +87,65 @@ class TranscendRAIDPoolService(Service):
             raise CallError(f'TranscendRAID {command}: {e}')
 
     @private
-    async def run_operation(self, job, command, pool, options=(), *, alert_ok=False, description=''):
-        """Run a TranscendRAID operation that may change the pool, reporting md sync progress.
+    async def _poll_unit(self, job, pool, unit, description):
+        """Wait for a transient systemd unit while reporting md sync progress."""
+        assert pool and unit, 'pool and unit must be non-empty'
+        for _poll in range(MAX_PROGRESS_POLLS):
+            state_proc = await run(
+                [SYSTEMCTL, 'show', '-p', 'ActiveState,SubState,ExecMainStatus,Result', unit],
+                check=False, encoding='utf-8', errors='replace',
+            )
+            props = dict(ln.split('=', 1) for ln in (state_proc.stdout or '').splitlines() if '=' in ln)
+            if props.get('SubState') in ('exited', 'dead', 'failed') or props.get('ActiveState') in ('inactive', 'failed'):
+                return int(props.get('ExecMainStatus') or -1)
+            percent = await self.middleware.run_in_thread(membership.pool_sync_percent, pool)
+            if percent is not None:
+                job.set_progress(10 + int(percent * 0.85), f'{description}: md sync {percent:.1f}%')
+            await asyncio.sleep(PROGRESS_POLL_SEC)
+        return -1
 
-        The engine runs in its own transient systemd unit, so a middleware
-        restart does not interrupt a rebuild or an evacuation half-way.
+    @private
+    def _read_unit_file(self, path):
+        try:
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                return fh.read()
+        except OSError:
+            return ''
+
+    @private
+    async def run_operation(self, job, command, pool, options=(), *, alert_ok=False, description=''):
+        """Run a TranscendRAID operation in a transient systemd unit with file-backed output.
+
+        Avoids `--pipe`, so a middleware restart cannot deliver SIGPIPE to an active operation.
         """
         await self.middleware.run_in_thread(self.require_engine)
         argv = cli.build_argv(command, pool=pool, options=options)
         unit = f'transcendraid-{pool}-{command}-{time.monotonic_ns()}'
-        detached = [SYSTEMD_RUN, '--wait', '--pipe', '--collect', '--quiet', f'--unit={unit}', '--', *argv]
-        job.set_progress(5, description)
-        proc = await asyncio.create_subprocess_exec(
-            *detached, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        communicate = asyncio.ensure_future(proc.communicate())
-        for _poll in range(MAX_PROGRESS_POLLS):
-            finished, _ = await asyncio.wait({communicate}, timeout=PROGRESS_POLL_SEC)
-            if finished:
-                break
-            percent = await self.middleware.run_in_thread(membership.pool_sync_percent, pool)
-            if percent is not None:
-                job.set_progress(10 + int(percent * 0.85), f'{description}: md sync {percent:.1f}%')
-        stdout, stderr = await communicate
-        result = cli.CliResult(proc.returncode, stdout.decode('utf-8', 'replace'), stderr.decode('utf-8', 'replace'))
+        out_dir = tempfile.mkdtemp(prefix=f'{unit}-')
+        os.chmod(out_dir, 0o700)
+        out_path, err_path = os.path.join(out_dir, 'stdout.json'), os.path.join(out_dir, 'stderr.log')
         try:
-            report = cli.decode(result, alert_ok=alert_ok)
+            for p in (out_path, err_path):
+                fd = os.open(p, os.O_CREAT | os.O_WRONLY, 0o600)
+                os.close(fd)
+            detached = [
+                SYSTEMD_RUN, '--collect', '--quiet', f'--unit={unit}',
+                f'--property=StandardOutput=file:{out_path}',
+                f'--property=StandardError=file:{err_path}',
+                '--property=RemainAfterExit=yes', '--', *argv,
+            ]
+            job.set_progress(5, description)
+            launch = await run(detached, check=False, encoding='utf-8', errors='replace')
+            if launch.returncode != 0:
+                raise CallError(f'TranscendRAID {command}: failed to start unit: {(launch.stderr or "").strip()}')
+            rc = await self._poll_unit(job, pool, unit, description)
+            stdout = await self.middleware.run_in_thread(self._read_unit_file, out_path)
+            stderr = await self.middleware.run_in_thread(self._read_unit_file, err_path)
+            await run([SYSTEMCTL, 'stop', unit], check=False, encoding='utf-8', errors='replace')
+        finally:
+            shutil.rmtree(out_dir, ignore_errors=True)
+        try:
+            report = cli.decode(cli.CliResult(rc, stdout, stderr), alert_ok=alert_ok)
         except cli.TranscendRAIDCliError as e:
             raise CallError(f'TranscendRAID {command}: {e}')
         job.set_progress(95, f'{description}: done')
@@ -196,9 +231,9 @@ class TranscendRAIDPoolService(Service):
     @private
     async def start_timers(self, name):
         units = [template.format(name) for template in TIMER_TEMPLATES]
-        proc = await run([SYSTEMCTL, 'start', *units], check=False, encoding='utf-8', errors='replace')
+        proc = await run([SYSTEMCTL, 'enable', '--now', *units], check=False, encoding='utf-8', errors='replace')
         if proc.returncode != 0:
-            self.logger.warning('TranscendRAID %s: starting %s failed: %s', name, units, proc.stderr.strip())
+            self.logger.warning('TranscendRAID %s: enabling %s failed: %s', name, units, proc.stderr.strip())
 
     @api_method(
         TranscendRAIDPoolCreateArgs, TranscendRAIDPoolCreateResult, roles=['POOL_WRITE'],
@@ -327,21 +362,36 @@ class TranscendRAIDPoolService(Service):
 
     @api_method(
         TranscendRAIDPoolAssembleArgs, TranscendRAIDPoolAssembleResult, roles=['POOL_WRITE'],
-        audit='TranscendRAID pool assemble', audit_extended=lambda name: name,
+        audit='TranscendRAID pool assemble', audit_extended=lambda name, *_: name,
     )
     @job(lock=_pool_lock)
-    async def assemble(self, job, name):
+    async def assemble(self, job, name, options=None):
         """
         Assemble a pool's zone arrays from its saved state and mount it.
         """
         await self.require_pool('transcendraid_pool_assemble.name', name)
         state = await self.middleware.run_in_thread(cli.read_state, name)
         mountpoint = state['mountpoint'] if state else cli.mountpoint_for(name)
-        await self.run_operation(
-            job, 'assemble', name, ['--mountpoint', mountpoint], description=f'Assembling {name}',
-        )
+        args = ['--mountpoint', mountpoint]
+        if isinstance(options, dict) and options.get('without_missing'):
+            args.append('--without-missing')
+        await self.run_operation(job, 'assemble', name, args, description=f'Assembling {name}')
         await self.start_timers(name)
         job.set_progress(100, f'Assembled {name}')
+        return await self.get_instance(name)
+
+    @api_method(
+        TranscendRAIDPoolRelayoutArgs, TranscendRAIDPoolRelayoutResult, roles=['POOL_WRITE'],
+        audit='TranscendRAID pool relayout', audit_extended=lambda name: name,
+    )
+    @job(lock=_pool_lock)
+    async def relayout(self, job, name):
+        """
+        Split eligible zones to recover capacity stranded by mixed drive sizes.
+        """
+        await self.require_pool('transcendraid_pool_relayout.name', name)
+        await self.run_operation(job, 'relayout', name, description=f'Re-laying out {name}')
+        job.set_progress(100, f'Re-laid out {name}')
         return await self.get_instance(name)
 
     @api_method(

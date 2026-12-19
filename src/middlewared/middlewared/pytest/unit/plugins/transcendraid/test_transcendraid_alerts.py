@@ -49,6 +49,12 @@ def test_missing_zones_are_critical_not_degraded():
     assert classes(alerts) == [(source.TranscendRAIDPoolCriticalAlertClass, 'tank')]
 
 
+def test_recovering_or_degraded_with_emptied_zone_does_not_raise_critical():
+    assert check([pool(state='RECOVERING', degraded=0, missing=1)]) == []
+    alerts = check([pool(state='DEGRADED', degraded=0, missing=1)])
+    assert classes(alerts) == [(source.TranscendRAIDPoolDegradedAlertClass, 'tank')]
+
+
 def test_unmounted_or_unknown_pool_reports_reason_only():
     alerts = check([pool(state='UNKNOWN', mounted=False, degraded=3, error='pool state not found')])
     assert classes(alerts) == [(source.TranscendRAIDPoolUnavailableAlertClass, 'tank')]

@@ -64,9 +64,9 @@ class TranscendRAIDPoolAlertSource(AlertSource):
                 args['reason'] = pool['status_error'] or 'the filesystem is not mounted'
                 alerts.append(Alert(TranscendRAIDPoolUnavailableAlertClass, args, key=pool['name']))
                 continue
-            if pool['missing_zones']:
+            if pool['state'] == 'CRITICAL':
                 alerts.append(Alert(TranscendRAIDPoolCriticalAlertClass, args, key=pool['name']))
-            elif pool['degraded_zones']:
+            elif pool['degraded_zones'] or pool['state'] == 'DEGRADED':
                 alerts.append(Alert(TranscendRAIDPoolDegradedAlertClass, args, key=pool['name']))
             if pool['unprotected']:
                 alerts.append(Alert(TranscendRAIDPoolUnprotectedCapacityAlertClass, args, key=pool['name']))
