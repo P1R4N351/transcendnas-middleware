@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream attribution retained
 from datetime import time
 import ipaddress
 import os
@@ -414,7 +417,7 @@ def check_path_resides_within_volume_sync(verrors, schema_name, path, vol_names,
     """
     if path_location(path).name == 'EXTERNAL':
         # There are some fields where we allow external paths
-        verrors.add(schema_name, "Path is external to TrueNAS.")
+        verrors.add(schema_name, "Path is external to geNASis.")
         return
 
     try:

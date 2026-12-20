@@ -1,5 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Service description only
 [Unit]
-Description=Enable required cgroups for TrueNAS
+Description=Enable required cgroups for geNASis
 DefaultDependencies=no
 # We want to do this after ix-zfs and before network is setup
 # systemd disables cpuset during boot phase and after much

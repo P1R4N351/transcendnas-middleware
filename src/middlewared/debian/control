@@ -184,7 +184,7 @@ Depends: alembic,
          zectl,
          ${misc:Depends},
          ${python3:Depends}
-Description: Middleware daemon for TrueNAS
+Description: Middleware daemon for geNASis
  This package provides the middlewared daemon which is the central
- daemon of TrueNAS, responsible for the operating system management
+ daemon of geNASis, responsible for the operating system management
  with WebSocket and REST APIs.

@@ -73,7 +73,7 @@ Depends: acl,
 #        wireguard,
          zsh,
          ${misc:Depends}
-Description: Main package for TrueNAS
+Description: Main package for geNASis
  This package is supposed to hold all the dependencies required
- to build TrueNAS as well as set the correction version so other
+ to build geNASis as well as set the correction version so other
  software can rely on.

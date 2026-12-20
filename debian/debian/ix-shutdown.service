@@ -1,5 +1,8 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Service description only
 [Unit]
-Description=Exec TrueNAS shutdown tasks
+Description=Exec geNASis shutdown tasks
 
 After=network.target middlewared.service
 
