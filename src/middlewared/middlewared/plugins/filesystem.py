@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import binascii
 import errno
 import functools
@@ -358,7 +361,7 @@ class FilesystemService(Service):
         NOTE: depending on platform this may be changed from userspace.
 
         `dev(int)`: device id of the device containing the file. In the
-        context of the TrueNAS API, this is sufficient to uniquely identify
+        context of the geNASis API, this is sufficient to uniquely identify
         a given dataset.
 
         `mount_id(int)`: the mount id for the filesystem underlying the given path.
@@ -382,7 +385,7 @@ class FilesystemService(Service):
         file. See statx(2) manpage for more details.
         """
         if path_location(_path) is FSLocation.EXTERNAL:
-            raise CallError(f'{_path} is external to TrueNAS', errno.EXDEV)
+            raise CallError(f'{_path} is external to geNASis', errno.EXDEV)
 
         path = pathlib.Path(_path)
         if not path.is_absolute():
