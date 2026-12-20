@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 import datetime
 
 import middlewared.sqlalchemy as sa
@@ -278,8 +281,8 @@ class CertificateService(CRUDService):
                     "city": "Nashville",
                     "common": "domain1.com",
                     "country": "US",
-                    "email": "dev@ixsystems.com",
-                    "organization": "iXsystems",
+                    "email": "admin@example.test",
+                    "organization": "Example Organization",
                     "state": "Tennessee",
                     "digest_algorithm": "SHA256",
                     "signedby": 4,

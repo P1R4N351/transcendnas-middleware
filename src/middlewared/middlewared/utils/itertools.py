@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 import itertools
 
 
@@ -33,7 +36,7 @@ def batched(iterable, n):
 
     batched iter recipe from python 3.11 documentation. Python 3.12 adds a
     cpython variant of this to `itertools` and so this method should be
-    replaced when TrueNAS python version upgrades to 3.12.
+    replaced when the minimum supported Python version reaches 3.12.
     """
     if n < 1:
         raise ValueError('n must be at least one')

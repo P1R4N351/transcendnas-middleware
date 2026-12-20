@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 from .api.base.handler.dump_params import dump_params
 from .api.base.handler.model_provider import ModuleModelProvider, LazyModuleModelProvider
 from .api.base.handler.result import serialize_result
@@ -423,7 +426,7 @@ class Middleware(LoadPluginsMixin, ServiceCallMixin):
         """
         console_error_log_max = 3
         if self.console_error_counter == console_error_log_max:
-            # sigh, truenas is installed on "gamer" hardware which
+            # Some consumer hardware has firmware which
             # is miserable. The amount of quirks seen on this style
             # of hardware is astounding really. If we continually
             # fail to log to console, there is no reason to spam

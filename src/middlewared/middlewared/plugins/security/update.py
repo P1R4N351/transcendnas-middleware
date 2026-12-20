@@ -100,7 +100,7 @@ class SystemSecurityService(ConfigService):
     @private
     async def validate_stig(self, current_cred):
         # The following validation steps ensure that users have the ability to
-        # manage the TrueNAS server after enabling STIG compatibility.
+        # manage the geNASis server after enabling STIG compatibility.
         two_factor = await self.middleware.call('auth.twofactor.config')
         if not two_factor['enabled']:
             raise ValidationError(

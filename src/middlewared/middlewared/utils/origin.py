@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 import socket
 
 from dataclasses import dataclass
@@ -158,7 +161,7 @@ def get_tcp_ip_info(sock, request) -> tuple:
     #   1. Someone connects directly to 127.0.0.1 via a local
     #       shell session
     #   2. Someone connects directly to heartbeat IP port 6000
-    #       via a local shell session on a TrueNAS HA system
+    #       via a local shell session on an HA system
     #   3. We connect directly to the other controller on an HA
     #       machine via heartbeat IP for intra-node communication.
     #       (this is done by us)

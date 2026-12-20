@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 import asyncio
 import errno
 import json
@@ -195,7 +198,7 @@ class SupportService(ConfigService):
         """
         Creates a new ticket for support.
         This is done using the support proxy API.
-        For TrueNAS Community Edition it will be created on JIRA and for TrueNAS Enterprise on Salesforce.
+        The upstream support service chooses its ticket backend according to the submitted product type.
 
         For Community Edition, `criticality`, `environment`, `phone`, `name`, and `email` attributes are not required.
         For Enterprise, `token` and `type` attributes are not required.

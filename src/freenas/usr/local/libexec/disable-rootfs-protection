@@ -1,4 +1,7 @@
 #!/usr/bin/python3
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 
 import argparse
 import json
@@ -113,7 +116,7 @@ if __name__ == '__main__':
         sys.exit(1)
 
     # We currently use this script inside some jenkins pipelines that are not
-    # normal truenas install and so we need to skip the fs check on force.
+    # normal geNASis install and so we need to skip the fs check on force.
     if not args.force:
         usr_fs_check()
 
@@ -133,7 +136,7 @@ if __name__ == '__main__':
                 ))
                 sys.exit(1)
     try:
-        # The following file is created during TrueNAS installation
+        # The following file is created during appliance installation
         # and contains dataset configuration and guid details
         with open('/conf/truenas_root_ds.json', 'r') as f:
             datasets = json.load(f)
