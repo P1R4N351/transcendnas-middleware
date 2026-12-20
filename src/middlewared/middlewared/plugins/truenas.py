@@ -32,7 +32,7 @@ class TrueNASService(Service):
     )
     async def managed_by_truecommand(self):
         """
-        Returns whether TrueNAS is being managed by TrueCommand
+        Returns whether geNASis is being managed by the external TrueCommand service
         """
         # NOTE: This endpoint doesn't require authentication because
         # it is used by UI on the login page

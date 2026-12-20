@@ -142,7 +142,7 @@ class JBOFService(CRUDService):
 
         This will use the supplied Redfish credentials to configure the data plane on
         the expansion shelf for direct connection to ROCE capable network cards on
-        the TrueNAS head unit.
+        the geNASis head unit.
 
         `description` Optional description of the JBOF.
 

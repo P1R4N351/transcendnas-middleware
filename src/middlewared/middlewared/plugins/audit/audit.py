@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import asyncio
 import csv
 import errno
@@ -521,7 +525,7 @@ class AuditService(ConfigService):
         the dataset where the audit databases are written.
 
         `remote_logging_enabled` - Boolean indicating whether logging to a
-        remote syslog server is enabled on TrueNAS and if audit logs are
+        remote syslog server is enabled on geNASis and if audit logs are
         included in what is sent remotely.
 
         `enabled_services` - JSON object with key denoting service, and value

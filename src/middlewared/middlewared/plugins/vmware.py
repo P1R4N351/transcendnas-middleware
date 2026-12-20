@@ -428,7 +428,7 @@ class VMWareService(CRUDService):
                             if not self._findVMSnapshotByName(vm, vmsnapname):
                                 # have we already created a snapshot of the VM for this volume
                                 # iteration? can happen if the VM uses two datasets (a and b)
-                                # where both datasets are mapped to the same ZFS volume in TrueNAS.
+                                # where both datasets are mapped to the same ZFS volume in geNASis.
                                 VimTask.WaitForTask(vm.CreateSnapshot_Task(
                                     name=vmsnapname,
                                     description=vmsnapdescription,

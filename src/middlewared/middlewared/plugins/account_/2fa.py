@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import errno
 
 import pyotp
@@ -45,7 +49,7 @@ class UserService(Service):
         ).provisioning_uri(
             f'{username}-{await self.middleware.call("system.hostname")}'
             f'@{ProductName.PRODUCT_NAME}',
-            'iXsystems'
+            ProductName.PRODUCT_NAME
         )
 
     @api_method(UserProvisioningUriArgs, UserProvisioningUriResult, private=True)

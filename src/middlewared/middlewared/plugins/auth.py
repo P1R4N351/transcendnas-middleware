@@ -1327,7 +1327,7 @@ async def check_permission(middleware, app):
             # to generate the credentials dict that will be inserted as the SessionManagerCredentials.
             user = await middleware.call('auth.authenticate_user', resp.user_info)
             if user is None:
-                # User may not have privileges to TrueNAS
+                # User may not have privileges to geNASis
                 return
 
         await AuthService.session_manager.login(app, UnixSocketSessionManagerCredentials(user, authenticator))

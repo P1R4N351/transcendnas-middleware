@@ -97,7 +97,7 @@ class AuthService(Service):
 
         if user_info['uid'] != user['pw_uid']:
             # For some reason there's a mismatch between the passwd file
-            # and what is stored in the TrueNAS configuration.
+            # and what is stored in the geNASis configuration.
             self.logger.error(
                 '%s: rejecting access for local user due to uid [%d] not '
                 'matching expected value [%d]',
