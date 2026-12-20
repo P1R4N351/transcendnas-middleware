@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream notices retained
 import asyncio
 import errno
 import functools
@@ -26,7 +29,7 @@ class ProductTypes:
 
 @dataclass(slots=True, frozen=True)
 class ProductNames:
-    PRODUCT_NAME: str = 'TrueNAS'
+    PRODUCT_NAME: str = 'geNASis'
 
 
 ProductType = ProductTypes()

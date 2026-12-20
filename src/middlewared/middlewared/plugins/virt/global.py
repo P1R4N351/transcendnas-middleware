@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream notices retained
 import asyncio
 import errno
 import shutil
@@ -358,7 +361,7 @@ class VirtGlobalService(ConfigService):
                     raise CallError(
                         f'The configured incus storage pool for the ZFS pool {pool_name} '
                         f'is {expected_pool_name}, which should match the ZFS pool name. '
-                        'This mismatch may indicate that the TrueNAS ix-virt dataset was '
+                        'This mismatch may indicate that the geNASis ix-virt dataset was '
                         'not initially created on this ZFS pool.'
                     )
 
@@ -589,7 +592,7 @@ class VirtGlobalService(ConfigService):
 
         result = await incus_call('1.0/profiles/default', 'put', {'json': {
             'config': {},
-            'description': 'Default TrueNAS profile',
+            'description': 'Default geNASis profile',
             'devices': {
                 'eth0': nic,
             },

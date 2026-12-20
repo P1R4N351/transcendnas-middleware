@@ -1,7 +1,7 @@
 #!/bin/sh
 
-echo "Package management tools are disabled on TrueNAS appliances."
+echo "Package management tools are disabled on geNASis appliances."
 echo
-echo "Attempting to update TrueNAS with apt or methods other than the TrueNAS web"
+echo "Attempting to update geNASis with apt or methods other than the geNASis web"
 echo "interface can result in a nonfunctional system."
 exit 1
