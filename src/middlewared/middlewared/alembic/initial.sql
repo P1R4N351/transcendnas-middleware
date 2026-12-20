@@ -318,7 +318,7 @@ CREATE TABLE "network_globalconfiguration" (
 	gc_service_announcement TEXT NOT NULL,
 	gc_activity TEXT NOT NULL
 );
-INSERT INTO "network_globalconfiguration" VALUES(1,'truenas','truenas-b','local','','','','','','','','',NULL,'{"mdns": true, "wsd": true, "netbios": true}','{"type": "DENY", "activities": []}');
+INSERT INTO "network_globalconfiguration" VALUES(1,'genasis','genasis-b','local','','','','','','','','',NULL,'{"mdns": true, "wsd": true, "netbios": true}','{"type": "DENY", "activities": []}');
 CREATE TABLE network_interface_link_address (
 	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 	interface VARCHAR(300) NOT NULL,
@@ -413,7 +413,7 @@ CREATE TABLE "services_cifs" (
 	cifs_srv_encryption VARCHAR(120),
 	cifs_srv_debug BOOLEAN DEFAULT '0' NOT NULL
 );
-INSERT INTO "services_cifs" VALUES(1,'truenas',NULL,'WORKGROUP','TrueNAS Server','UTF-8',0,1,'nobody','','','','',NULL,0,0,NULL,0,NULL,0,NULL,0);
+INSERT INTO "services_cifs" VALUES(1,'genasis',NULL,'WORKGROUP','geNASis Server','UTF-8',0,1,'nobody','','','','',NULL,0,0,NULL,0,NULL,0,NULL,0);
 CREATE TABLE services_docker (
 	id INTEGER NOT NULL,
 	pool VARCHAR(255), enable_image_updates BOOLEAN DEFAULT '1' NOT NULL, nvidia BOOLEAN DEFAULT '0' NOT NULL, address_pools TEXT DEFAULT '[{"base": "172.17.0.0/12", "size": 24}]' NOT NULL, cidr_v6 VARCHAR DEFAULT 'fdd0::/64' NOT NULL,
