@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Correct support destination and protect diagnostic data
 from middlewared.alert.base import AlertClass, AlertCategory, AlertLevel, AlertSource, Alert
 from middlewared.utils import ProductType
 
@@ -7,11 +10,11 @@ class CoreFilesArePresentAlertClass(AlertClass):
     level = AlertLevel.WARNING
     title = "Core Files Detected"
     text = (
-        "Core files for executables have been found in /var/db/system/cores/."
-        "Please open the shell, copy any core files present in /var/db/system/cores/ "
-        "and then generate a system debug. Next, create a ticket at https://ixsystems.atlassian.net/ "
-        "and attach the core files and debug. After creating the ticket, the core files can be removed "
-        "from the system by opening shell and entering 'rm /var/db/system/cores/*'."
+        "Core files were found in /var/db/system/cores/. Preserve the relevant files and "
+        "generate a system debug for diagnosis. Report the problem at "
+        "https://github.com/pi0n00r/genasis/issues. Core files and debug archives can contain "
+        "sensitive information; do not attach them to a public issue. Remove core files only "
+        "after preserving the diagnostic information you need."
     )
     products = (ProductType.COMMUNITY_EDITION,)
 

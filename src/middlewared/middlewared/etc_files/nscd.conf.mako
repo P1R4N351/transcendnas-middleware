@@ -1,3 +1,6 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:Project=genasis
+## AI-NOTICE:Modification=Product wording updated; upstream notices retained
 #
 # /etc/nscd.conf
 #
@@ -33,7 +36,7 @@
 #	auto-propagate		<service> <yes|no>
 #
 # Currently supported cache names (services): passwd, group, hosts, services
-# TrueNAS modification: enable for 'hosts' only
+# geNASis configuration: enable for 'hosts' only
 #
 <%
     import os

@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import os
 
 from configparser import RawConfigParser
@@ -29,7 +32,7 @@ def generate_ipa_default_config(
     realm = WALKERDOM.TEST
     domain = walkerdom.test
     server = ipa.walkerdom.test
-    host = truenas.walkerdom.test
+    host = genasis.walkerdom.test
     xmlrpc_uri = https://ipa.walkerdom.test/ipa/xml
     enable_ra = True
     ```

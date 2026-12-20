@@ -201,7 +201,7 @@ def add_service(hostname: str, service_name: str):
 
     Returns the added kerberos principal name, example:
 
-    "nfs/truenas.walkerdom.test@WALKERDOM.TEST"
+    "nfs/genasis.walkerdom.test@WALKERDOM.TEST"
     """
     res = api.Command.service_add(f'{service_name}/{hostname}')
     return res['value']
@@ -213,7 +213,7 @@ def del_service(hostname: str, service_name: str):
 
     Returns dictionary containing the deleted kerberos principal name, example:
 
-    {"service": "nfs/truenas.walkerdom.test@WALKERDOM.TEST"}
+    {"service": "nfs/genasis.walkerdom.test@WALKERDOM.TEST"}
     """
     res = api.Command.service_del(f'{service_name}/{hostname}')
     return {'service': res['value'][0]}
@@ -383,7 +383,7 @@ def ipa_join(
     """
     Join the server to the FreeIPA domain
 
-    param: hostname - fqdn of host joining freeipa 'truenas.testdom.test'
+    param: hostname - fqdn of host joining freeipa 'genasis.testdom.test'
 
     param: ipa_server - name of target freeipa server 'ipa.testdom.test'
 
@@ -440,7 +440,7 @@ def ipa_leave(
     """
     Deactivate the host account associated with `hostname` in FreeIPA.
 
-    param: hostname - fqdn of host joining freeipa 'truenas.testdom.test'
+    param: hostname - fqdn of host joining freeipa 'genasis.testdom.test'
 
     param: ipa_server - name of target freeipa server 'ipa.testdom.test'
 
@@ -515,7 +515,7 @@ def main():
                 ```
                 {
                   "keytab": <base64 string>,
-                  "service": "nfs/truenas.walkerdom.test@WALKERDOM.TEST"
+                  "service": "nfs/genasis.walkerdom.test@WALKERDOM.TEST"
                 }
                 ```
                 """
@@ -529,7 +529,7 @@ def main():
 
                 ```
                 {
-                  "service": "nfs/truenas.walkerdom.test@WALKERDOM.TEST"
+                  "service": "nfs/genasis.walkerdom.test@WALKERDOM.TEST"
                 }
                 ```
                 """
@@ -553,7 +553,7 @@ def main():
                       "range_id_max": 565399999
                     }
                   ],
-                  "service": "cifs/truenas.walkerdom.test@WALKERDOM.TEST"
+                  "service": "cifs/genasis.walkerdom.test@WALKERDOM.TEST"
                 }
                 ```
                 """

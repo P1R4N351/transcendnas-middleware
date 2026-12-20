@@ -1,3 +1,6 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:Project=genasis
+## AI-NOTICE:Modification=Product wording updated; upstream notices retained
 <%
     import contextlib
     import ipaddress
@@ -49,7 +52,7 @@
     has_tn_connect = middleware.call_sync('tn_connect.config')['certificate'] is not None
 %>
 #
-#    TrueNAS nginx configuration file
+#    geNASis nginx configuration file
 #
 load_module modules/ngx_http_uploadprogress_module.so;
 user www-data www-data;

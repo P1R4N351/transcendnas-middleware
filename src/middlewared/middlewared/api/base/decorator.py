@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import asyncio
 import functools
 import re
@@ -67,7 +70,7 @@ def api_method(
     This is incompatible with `roles`. Additional review will be required in order to validate that its use complies
     with security standards.
 
-    `removed_in` specifies major TrueNAS version (in the format vXX.YY) which removes this API method.
+    `removed_in` specifies major API version (in the format vXX.YY) which removes this API method.
     """
     if list(returns.model_fields.keys()) != ["result"]:
         raise TypeError("`returns` model must only have one field called `result`")
@@ -130,7 +133,7 @@ def api_method(
         if removed_in is not None:
             if not MAJOR_VERSION.match(removed_in):
                 raise ValueError(
-                    f'{func.__name__}: removed_in must be a valid major TrueNAS version number in the format vXX.YY'
+                    f'{func.__name__}: removed_in must be a valid major API version number in the format vXX.YY'
                 )
 
             wrapped._removed_in = removed_in

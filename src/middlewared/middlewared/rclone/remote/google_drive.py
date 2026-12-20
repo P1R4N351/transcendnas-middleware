@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import textwrap
 
 from middlewared.rclone.base import BaseRcloneRemote
@@ -21,7 +24,7 @@ class GoogleDriveRcloneRemote(BaseRcloneRemote):
              description=textwrap.dedent("""\
                 If downloading a file returns the error "This file has been identified as malware or spam and cannot be
                 downloaded" with the error code "cannotDownloadAbusiveFile" then enable this flag to indicate you
-                acknowledge the risks of downloading the file and TrueNAS will download it anyway.
+                acknowledge the risks of downloading the file and geNASis will download it anyway.
         """), default=False),
     ]
 

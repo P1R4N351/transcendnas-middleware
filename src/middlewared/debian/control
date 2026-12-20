@@ -75,7 +75,7 @@ Build-Depends: alembic,
                truenas-sssd,
                truenas-files
 Standards-Version: 4.4.0
-Homepage: https://github.com/truenas/middleware
+Homepage: https://github.com/pi0n00r/truenas-middleware
 
 Package: middlewared
 Architecture: all
