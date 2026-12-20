@@ -131,7 +131,7 @@ if __name__ == '__main__':
             if c.call('system.product_type') == ProductType.ENTERPRISE:
                 print((
                     'Root filesystem protections may not be administratively disabled '
-                    'on Enterprise-licensed TrueNAS products. Circumventing this '
+                    'on appliances running in enterprise mode. Circumventing this '
                     'restriction is considered an unsupported configuration.'
                 ))
                 sys.exit(1)
