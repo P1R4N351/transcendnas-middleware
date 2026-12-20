@@ -844,10 +844,10 @@ class LDAPService(ConfigService):
         else:
             hostname = nc['hostname']
 
-        if hostname == 'truenas':
+        if hostname.lower() in ('truenas', 'genasis'):
             raise CallError('Hostname should be changed from default value prior to joining IPA domain')
 
-        if (await self.middleware.call('smb.config'))['netbiosname'] == 'truenas':
+        if (await self.middleware.call('smb.config'))['netbiosname'].lower() in ('truenas', 'genasis'):
             # first try setting our netbiosname to match hostname
             # Unfortunately hostnames are more permissive than netbios names and so
             # there is some chance this will fail
