@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import base64
 import json
 import os
@@ -84,7 +87,7 @@ class IPAJoinMixin:
         ipa_config = self.middleware.call_sync('ldap.ipa_config', ldap_config)
 
         if ipa_config['domain'] != domain:
-            raise CallError(f'{domain}: TrueNAS is joined to {ipa_config["domain"]}')
+            raise CallError(f'{domain}: geNASis is joined to {ipa_config["domain"]}')
 
         job.set_progress(0, 'Deleting NFS and SMB service principals.')
         self._ipa_del_spn()
@@ -101,7 +104,7 @@ class IPAJoinMixin:
             _parse_ipa_response(join)
         except Exception:
             self.logger.warning(
-                'Failed to disable TrueNAS machine account in the IPA domain. '
+                'Failed to disable geNASis machine account in the IPA domain. '
                 'Further action by the IPA administrator to fully remove '
                 'the server from the domain will be required.', exc_info=True
             )
@@ -140,7 +143,7 @@ class IPAJoinMixin:
         self.middleware.call_sync('kerberos.start')
 
     def _ipa_insert_keytab(self, service: ipa_constants.IpaConfigName, keytab_data: str) -> None:
-        """ Insert a keytab into the TrueNAS config (replacing existing) """
+        """ Insert a keytab into the geNASis config (replacing existing) """
         if service is ipa_constants.IpaConfigName.IPA_CACERT:
             raise ValueError('Not a keytab file')
 
@@ -160,7 +163,7 @@ class IPAJoinMixin:
             )
 
     def _ipa_grant_privileges(self) -> None:
-        """ Grant domain admins ability to manage TrueNAS """
+        """ Grant domain admins ability to manage geNASis """
 
         ipa_config = self.middleware.call_sync('ldap.ipa_config')
 
@@ -214,7 +217,7 @@ class IPAJoinMixin:
             # our webui
             self.logger.warning(
                 'Failed to grant domain administrators access to the '
-                'TrueNAS API.', exc_info=True
+                'geNASis API.', exc_info=True
             )
 
     @kerberos_ticket
@@ -416,15 +419,15 @@ class IPAJoinMixin:
     @kerberos_ticket
     def _ipa_join(self, job: Job, ds_type: DSType, domain: str):
         """
-        This method performs all the steps required to join TrueNAS to an
-        IPA domain and update our TrueNAS configuration with details gleaned
+        This method performs all the steps required to join geNASis to an
+        IPA domain and update our geNASis configuration with details gleaned
         from the IPA domain settings. Once it is completed we will:
 
 
         1. have created host account in IPA domain
         2. registered our IP addresses in IPA
-        3. stored up to three keytabs on TrueNAS (host, nfs, and smb)
-        4. stored the IPA cacert on TrueNAS
+        3. stored up to three keytabs on geNASis (host, nfs, and smb)
+        4. stored the IPA cacert on geNASis
         5. updated samba's secrets.tdb to contain the info from SMB keytab
         6. backed up samba's secrets.tdb
         """
@@ -444,7 +447,7 @@ class IPAJoinMixin:
         # in future.
 
         # insert the IPA host principal keytab into our database
-        job.set_progress(50, 'Updating TrueNAS configuration with IPA domain details.')
+        job.set_progress(50, 'Updating geNASis configuration with IPA domain details.')
         self._ipa_insert_keytab(ipa_constants.IpaConfigName.IPA_HOST_KEYTAB, resp['keytab'])
 
         # make sure database also has the IPA realm
@@ -477,9 +480,9 @@ class IPAJoinMixin:
                     '[%s]: Stored CA certificate for IPA domain does not match '
                     'certificate returned from the IPA LDAP server. This may '
                     'prevent the IPA directory service from properly functioning '
-                    'and should be resolved by the TrueNAS administrator. '
+                    'and should be resolved by the geNASis administrator. '
                     'An example of such adminstrative action would be to remove '
-                    'the possibly incorrect CA certificate from the TrueNAS '
+                    'the possibly incorrect CA certificate from the geNASis '
                     'server and re-join the IPA domain to ensure the correct '
                     'CA certificate is installed after reviewing the issue with '
                     'the person or team responsible for maintaining the IPA domain.',
@@ -520,7 +523,7 @@ class IPAJoinMixin:
 
                     self.logger.warning(
                         'Unable to resolve kerberos realm via DNS. This may indicate misconfigured '
-                        'nameservers on the TrueNAS server or a misconfigured IPA domain.', exc_info=True
+                        'nameservers on the geNASis server or a misconfigured IPA domain.', exc_info=True
                     )
                     self.middleware.call('datastore.update', 'directoryservice.ldap', ldap_config['id'], {
                         'ldap_kerberos_realm': None,

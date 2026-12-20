@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import os
 import pam
 
@@ -107,7 +110,7 @@ class AuthService(Service):
             # based on our database and what NSS _actually_ returned.
             self.logger.error(
                 '%d: Rejecting access by user id due to potential collision between '
-                'local and directory service user account. TrueNAS configuration '
+                'local and directory service user account. geNASis configuration '
                 'expected a %s user account but received an account provided by %s.',
                 user['pw_uid'], 'local' if user_info['local'] else 'non-local', user['source']
             )

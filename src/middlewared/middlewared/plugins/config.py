@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import contextlib
 from datetime import datetime
 import glob
@@ -150,7 +153,7 @@ class ConfigService(Service):
                     break
 
             if found_db_file is None:
-                raise CallError('Neither a valid tar or TrueNAS database file was provided.')
+                raise CallError('Neither a valid tar or geNASis database file was provided.')
 
             p = subprocess.run([
                 'migrate',
@@ -159,7 +162,7 @@ class ConfigService(Service):
             ], capture_output=True, text=True)
             if p.returncode != 0:
                 raise CallError(
-                    f'Uploaded TrueNAS database file is not valid:\n{p.stderr}'
+                    f'Uploaded geNASis database file is not valid:\n{p.stderr}'
                 )
 
             # now copy uploaded files/dirs to respective location

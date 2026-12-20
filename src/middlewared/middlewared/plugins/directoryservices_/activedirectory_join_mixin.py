@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import os
 import subprocess
 import wbclient
@@ -256,7 +259,7 @@ class ADJoinMixin:
         )
 
     def _ad_grant_privileges(self) -> None:
-        """ Grant domain admins ability to manage TrueNAS """
+        """ Grant domain admins ability to manage geNASis """
 
         dom = wbclient.Ctx().domain()
 
@@ -280,7 +283,7 @@ class ADJoinMixin:
             # our webui
             self.logger.warning(
                 'Failed to grant domain administrators access to the '
-                'TrueNAS API.', exc_info=True
+                'geNASis API.', exc_info=True
             )
 
     def _ad_post_join_actions(self, job: Job, conf: dict):
@@ -347,7 +350,7 @@ class ADJoinMixin:
 
         if (failover_status := self.middleware.call_sync('failover.status')) not in ('MASTER', 'SINGLE'):
             raise CallError(
-                f'{failover_status}: TrueNAS may only be joined to active directory '
+                f'{failover_status}: geNASis may only be joined to active directory '
                 'through the active storage controller and if high availability is healthy.'
             )
 

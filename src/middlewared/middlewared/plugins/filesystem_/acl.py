@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import errno
 import json
 import os
@@ -477,7 +480,7 @@ class FilesystemService(Service):
         the full ACL entry will be returned.
         """
         if path_location(path) is FSLocation.EXTERNAL:
-            raise CallError(f'{path} is external to TrueNAS', errno.EXDEV)
+            raise CallError(f'{path} is external to geNASis', errno.EXDEV)
 
         if not os.path.exists(path):
             raise CallError('Path not found.', errno.ENOENT)
@@ -677,7 +680,7 @@ class FilesystemService(Service):
         in the Microsoft documentation MS-DTYP 2.4.5 (ACL). This only applies to NFSv4 ACLs.
 
         The following notes about ACL entries are necessarily terse. If more detail is requried
-        please consult relevant TrueNAS documentation.
+        please consult relevant geNASis documentation.
 
         Notes about NFSv4 ACL entry fields:
 

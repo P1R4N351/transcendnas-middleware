@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import asyncio
 import random
 from datetime import timedelta
@@ -340,7 +343,7 @@ class AuthService(Service):
     def generate_onetime_password(self, app, data):
         """
         Generate a password for the specified username that may be used only a single time to authenticate
-        to TrueNAS. This may be used by server administrators to allow users authenticate and then set
+        to geNASis. This may be used by server administrators to allow users authenticate and then set
         a proper password and two-factor authentication token.
         """
         if app.authenticated_credentials.is_user_session:

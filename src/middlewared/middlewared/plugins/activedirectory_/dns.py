@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import dns
 import enum
 import errno
@@ -231,7 +234,7 @@ class ActiveDirectoryService(Service):
                     raise CallError(
                         f'{name}: Nameserver {entry["nameserver"]} failed to resolve SRV '
                         f'record for domain {domain}. This may indicate a DNS misconfiguration '
-                        'on the TrueNAS server. NOTE: When configuring with Active Directory, all '
+                        'on the geNASis server. NOTE: When configuring with Active Directory, all '
                         'registered nameservers must be nameservers for the Active Directory domain.',
                         errno.EINVAL
                     )

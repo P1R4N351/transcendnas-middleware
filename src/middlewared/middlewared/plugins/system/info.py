@@ -91,8 +91,8 @@ class SystemService(Service):
     @accepts(roles=['READONLY_ADMIN'])
     @returns(Dict(
         'system_info',
-        Str('version', required=True, title='TrueNAS Version'),
-        Datetime('buildtime', required=True, title='TrueNAS build time'),
+        Str('version', required=True, title='geNASis Version'),
+        Datetime('buildtime', required=True, title='geNASis build time'),
         Str('hostname', required=True, title='System host name'),
         Int('physmem', required=True, title='System physical memory'),
         Str('model', required=True, title='CPU Model'),
