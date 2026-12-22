@@ -11,6 +11,7 @@ override_dh_auto_install:
 	sh -c "\
 		mkdir -p debian/truenas-files/etc; \
 		cp -a etc debian/truenas-files/; \
+		chmod 0644 debian/truenas-files/etc/logrotate.d/*; \
 		cp -a lib debian/truenas-files/; \
 		cp -a usr debian/truenas-files/; \
 		mkdir debian/truenas-files/home; \
