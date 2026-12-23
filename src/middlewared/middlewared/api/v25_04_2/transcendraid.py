@@ -21,7 +21,9 @@ __all__ = [
     'TranscendRAIDPoolRemoveDiskArgs', 'TranscendRAIDPoolRemoveDiskResult',
     'TranscendRAIDPoolReplaceDiskArgs', 'TranscendRAIDPoolReplaceDiskResult',
     'TranscendRAIDPoolSetRedundancyArgs', 'TranscendRAIDPoolSetRedundancyResult',
-    'TranscendRAIDPoolAssembleArgs', 'TranscendRAIDPoolAssembleResult',
+    'TranscendRAIDPoolAssembleOptions', 'TranscendRAIDPoolAssembleArgs', 'TranscendRAIDPoolAssembleResult',
+    'TranscendRAIDPoolRelayoutArgs', 'TranscendRAIDPoolRelayoutResult',
+    'TranscendRAIDPoolDestroy', 'TranscendRAIDPoolDestroyArgs', 'TranscendRAIDPoolDestroyResult',
     'TranscendRAIDPoolReprotectArgs', 'TranscendRAIDPoolReprotectResult',
     'TranscendRAIDPoolScrubArgs', 'TranscendRAIDPoolScrubResult',
     'TranscendRAIDPoolMonitorArgs', 'TranscendRAIDPoolMonitorResult',
@@ -77,6 +79,10 @@ class TranscendRAIDPoolEntry(BaseModel):
     pending_remove: bool
     """A planned drive removal is in progress or was interrupted."""
     pending_reclaim: bool
+    scrub_due: list[int] = []
+    """Zones awaiting a checksum scrub after a dirty degraded start."""
+    relayout_gain: int = 0
+    """Additional protected bytes available via `relayout`, or 0."""
     disks: list[str]
     """Disks that carry this pool's partitions."""
     drives: list[TranscendRAIDPoolDrive]
@@ -183,12 +189,40 @@ class TranscendRAIDPoolSetRedundancyResult(BaseModel):
     result: TranscendRAIDPoolEntry
 
 
+class TranscendRAIDPoolAssembleOptions(BaseModel):
+    without_missing: bool = False
+    """Allow assembling a degraded pool after an unclean stop without a missing member."""
+
+
 class TranscendRAIDPoolAssembleArgs(BaseModel):
     name: TranscendRAIDPoolName
+    options: TranscendRAIDPoolAssembleOptions = TranscendRAIDPoolAssembleOptions()
 
 
 class TranscendRAIDPoolAssembleResult(BaseModel):
     result: TranscendRAIDPoolEntry
+
+
+class TranscendRAIDPoolRelayoutArgs(BaseModel):
+    name: TranscendRAIDPoolName
+
+
+class TranscendRAIDPoolRelayoutResult(BaseModel):
+    result: TranscendRAIDPoolEntry
+
+
+class TranscendRAIDPoolDestroy(BaseModel):
+    confirm: bool = False
+    """Set true to permanently unmount, stop arrays, release verified partitions, and delete pool state."""
+
+
+class TranscendRAIDPoolDestroyArgs(BaseModel):
+    name: TranscendRAIDPoolName
+    data: TranscendRAIDPoolDestroy
+
+
+class TranscendRAIDPoolDestroyResult(BaseModel):
+    result: bool
 
 
 class TranscendRAIDPoolReprotectArgs(BaseModel):

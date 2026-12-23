@@ -55,3 +55,10 @@ def test_entry_accepts_what_pool_entry_builds():
 def test_plan_sizes_must_be_positive():
     with pytest.raises(pydantic.ValidationError):
         api.TranscendRAIDPoolPlanArgs(data={'sizes': [0, 10]})
+
+
+def test_assemble_without_missing_and_relayout_args():
+    assert api.TranscendRAIDPoolAssembleArgs(name='tank').options.without_missing is False
+    assert api.TranscendRAIDPoolAssembleArgs(name='tank', options={'without_missing': True}).options.without_missing is True
+    assert api.TranscendRAIDPoolRelayoutArgs(name='tank').name == 'tank'
+    assert api.TranscendRAIDPoolDestroyArgs(name='tank', data={'confirm': True}).data.confirm is True

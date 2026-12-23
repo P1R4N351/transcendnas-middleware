@@ -29,6 +29,11 @@ MIN_DRIVES = {'SDR': 2, 'DDR': 3}
 POOL_STATES = ('PROTECTED', 'DEGRADED', 'CRITICAL', 'RECOVERING')
 # Drive states after which TranscendRAID holds no pool data on the drive.
 RETIRED_STATUSES = ('replaced', 'removed')
+# Journal keys during which retired drive labels must stay reserved until completion.
+PENDING_KEYS = (
+    'pending_remove', 'pending_reclaim', 'pending_replace',
+    'pending_reprotect', 'pending_add', 'pending_relayout', 'pending_conversion',
+)
 # Upper bound on directory entries read from the state directory. TranscendRAID
 # writes at most a pool file, a lock file and per-zone grow backups per pool.
 MAX_STATE_ENTRIES = 4096
@@ -134,7 +139,7 @@ def read_state(name, state_dir=STATE_DIR):
     try:
         with open(os.path.join(state_dir, f'{name}.json'), encoding='utf-8') as f:
             document = json.load(f)
-    except FileNotFoundError:
+    except (OSError, ValueError):
         return None
     if not isinstance(document, dict):
         return None
@@ -167,7 +172,7 @@ def retired_drive_ids(state):
     reclaim TranscendRAID may still use released slices, so every labelled
     drive stays reserved until that finishes.
     """
-    if not state or state.get('pending_remove') or state.get('pending_reclaim'):
+    if not state or any(state.get(key) for key in PENDING_KEYS):
         return frozenset()
     return frozenset(
         str(d.get('drive_id')) for d in state.get('drives', [])
@@ -230,6 +235,8 @@ def pool_entry(name, status, state, disks, status_error=None):
         'missing_zones': _int(report.get('missing_zones')),
         'pending_remove': report.get('pending_remove') is not None,
         'pending_reclaim': report.get('pending_reclaim') is not None,
+        'scrub_due': [x for x in (report.get('scrub_due') or []) if isinstance(x, int) and not isinstance(x, bool)],
+        'relayout_gain': _int((report.get('relayout') or {}).get('gain_bytes')) if isinstance(report.get('relayout'), dict) else 0,
         'disks': sorted(disks),
         'drives': [_drive_view(d) for d in report.get('drives', []) if isinstance(d, dict)],
         'zones': [_zone_view(z) for z in report.get('zones', []) if isinstance(z, dict)],

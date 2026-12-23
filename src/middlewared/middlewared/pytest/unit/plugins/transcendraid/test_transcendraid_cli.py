@@ -139,6 +139,8 @@ def test_read_state_checks_schema_and_pool(tmp_path):
     assert cli.read_state('wrong', str(tmp_path)) is None
     write_state(tmp_path, 'old', schema='transcendraid.pool/v0')
     assert cli.read_state('old', str(tmp_path)) is None
+    (tmp_path / 'corrupt.json').write_text('{truncated')
+    assert cli.read_state('corrupt', str(tmp_path)) is None
     assert cli.read_state('absent', str(tmp_path)) is None
 
 
@@ -184,8 +186,11 @@ def test_pool_entry_counts_are_integers_even_for_malformed_reports():
 
 
 def test_pending_remove_flag():
-    entry = cli.pool_entry('tank', dict(STATUS_REPORT, pending_remove={'drive_id': 'd1'}), None, set())
+    report = dict(STATUS_REPORT, pending_remove={'drive_id': 'd1'}, scrub_due=[0, 2], relayout={'gain_bytes': 4096})
+    entry = cli.pool_entry('tank', report, None, set())
     assert entry['pending_remove'] is True
+    assert entry['scrub_due'] == [0, 2]
+    assert entry['relayout_gain'] == 4096
 
 
 def test_detached_drive_has_no_disk():
@@ -201,6 +206,8 @@ def test_retired_drive_ids():
     assert cli.retired_drive_ids({'drives': drives}) == {'d0', 'd1'}
     assert cli.retired_drive_ids({'drives': drives, 'pending_remove': {'drive_id': 'd2'}}) == set()
     assert cli.retired_drive_ids({'drives': drives, 'pending_reclaim': {'slot': 1}}) == set()
+    for key in ('pending_replace', 'pending_reprotect', 'pending_add', 'pending_relayout', 'pending_conversion'):
+        assert cli.retired_drive_ids({'drives': drives, key: {'active': True}}) == set()
     assert cli.retired_drive_ids(None) == set()
 
 
