@@ -211,5 +211,33 @@ def test_retired_drive_ids():
     assert cli.retired_drive_ids(None) == set()
 
 
+# `systemctl show -p LoadState,ActiveState,SubState,ExecMainCode,ExecMainStatus` as systemd 257
+# (Debian 13) printed it for transient units started with RemainAfterExit=yes.
+UNIT_RUNNING = 'LoadState=loaded\nActiveState=active\nSubState=running\nExecMainCode=0\nExecMainStatus=0\n'
+UNIT_SUCCEEDED = 'LoadState=loaded\nActiveState=active\nSubState=exited\nExecMainCode=1\nExecMainStatus=0\n'
+UNIT_FAILED = 'LoadState=loaded\nActiveState=failed\nSubState=failed\nExecMainCode=1\nExecMainStatus=2\n'
+UNIT_KILLED = 'LoadState=loaded\nActiveState=failed\nSubState=failed\nExecMainCode=2\nExecMainStatus=9\n'
+# The same unit started with --collect after it failed: systemd had unloaded it and printed its defaults.
+UNIT_COLLECTED = 'LoadState=not-found\nActiveState=inactive\nSubState=dead\nExecMainCode=0\nExecMainStatus=0\n'
+
+
+def test_parse_unit_properties():
+    assert cli.parse_unit_properties(UNIT_FAILED)['ExecMainStatus'] == '2'
+    assert cli.parse_unit_properties('Description=a=b\nnoise\n') == {'Description': 'a=b'}
+    assert cli.parse_unit_properties(None) == {}
+
+
+@pytest.mark.parametrize('text,outcome', [
+    (UNIT_RUNNING, (False, None)),
+    (UNIT_SUCCEEDED, (True, 0)),
+    (UNIT_FAILED, (True, 2)),
+    (UNIT_KILLED, (True, -9)),
+    (UNIT_COLLECTED, (True, None)),
+    ('', (False, None)),
+])
+def test_unit_outcome(text, outcome):
+    assert cli.unit_outcome(cli.parse_unit_properties(text)) == outcome
+
+
 def test_mountpoint_for():
     assert cli.mountpoint_for('tank') == '/mnt/tank'

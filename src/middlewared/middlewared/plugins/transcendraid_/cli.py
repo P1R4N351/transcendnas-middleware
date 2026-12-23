@@ -37,6 +37,11 @@ PENDING_KEYS = (
 # Upper bound on directory entries read from the state directory. TranscendRAID
 # writes at most a pool file, a lock file and per-zone grow backups per pool.
 MAX_STATE_ENTRIES = 4096
+# Properties read with `systemctl show` to learn how an operation's transient unit ended.
+UNIT_PROPERTIES = 'LoadState,ActiveState,SubState,ExecMainCode,ExecMainStatus'
+# systemd's ExecMainCode values: the main process exited, or a signal killed it (with or without a core).
+CLD_EXITED = '1'
+CLD_KILLED = ('2', '3')
 
 
 class TranscendRAIDCliError(Exception):
@@ -111,6 +116,36 @@ def decode(result, *, alert_ok=False):
             result.stderr,
         )
     return document
+
+
+def parse_unit_properties(text):
+    """Return the ``key=value`` lines that ``systemctl show`` printed, as a dict."""
+    return dict(line.split('=', 1) for line in (text or '').splitlines() if '=' in line)
+
+
+def unit_outcome(props):
+    """Return ``(finished, returncode)`` for a transient unit's ``systemctl show`` properties.
+
+    ``returncode`` is the exit status, minus the signal number when a signal
+    killed the process (as subprocess reports it), or None when the unit
+    finished without a known status. An unloaded unit is the unknown case:
+    ``systemctl show`` then prints systemd's defaults, ``ExecMainStatus=0``,
+    which must not be read as success.
+    """
+    if props.get('LoadState') == 'not-found':
+        return True, None
+    active, sub = props.get('ActiveState'), props.get('SubState')
+    if sub not in ('exited', 'dead', 'failed') and active not in ('inactive', 'failed'):
+        return False, None
+    status = props.get('ExecMainStatus', '')
+    if not status.isdigit():
+        return True, None
+    code = props.get('ExecMainCode')
+    if code == CLD_EXITED:
+        return True, int(status)
+    if code in CLD_KILLED:
+        return True, -int(status)
+    return True, None
 
 
 def pool_names(state_dir=STATE_DIR):

@@ -68,6 +68,11 @@ class TranscendRAIDPoolService(Service):
         namespace = 'transcendraid.pool'
         cli_namespace = 'storage.transcendraid'
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Units whose run_operation call has not yet read their output; the sweep leaves them alone.
+        self._units_in_flight = set()
+
     @private
     def require_engine(self):
         if not os.access(cli.TRANSCENDRAID_BIN, os.X_OK):
@@ -89,20 +94,29 @@ class TranscendRAIDPoolService(Service):
             raise CallError(f'TranscendRAID {command}: {e}')
 
     @private
-    def _sweep_finished_units(self, run_dir=UNIT_RUN_DIR):
-        """Remove output directories for transient units that are no longer active."""
+    def _sweep_finished_units(self, in_flight=frozenset(), run_dir=UNIT_RUN_DIR):
+        """Unload finished transient units left by an earlier middleware process and remove their output.
+
+        A unit finished once its process has ended, including a successful one
+        that RemainAfterExit keeps active. Units in ``in_flight`` belong to a
+        run_operation call that has not read its output yet.
+        """
         assert isinstance(run_dir, str) and run_dir, 'run_dir must be non-empty'
         if not os.path.isdir(run_dir):
             return 0
         removed = 0
         for name in sorted(os.listdir(run_dir))[:MAX_UNIT_DIRS]:
             path = os.path.join(run_dir, name)
-            if not os.path.isdir(path):
+            if name in in_flight or not os.path.isdir(path):
                 continue
-            proc = subprocess.run([SYSTEMCTL, 'is-active', name], capture_output=True, text=True, check=False)
-            if proc.stdout.strip() in ('active', 'activating', 'reloading'):
+            proc = subprocess.run(
+                [SYSTEMCTL, 'show', '-p', cli.UNIT_PROPERTIES, name], capture_output=True, text=True, check=False,
+            )
+            if not cli.unit_outcome(cli.parse_unit_properties(proc.stdout))[0]:
                 continue
-            subprocess.run([SYSTEMCTL, 'stop', name], capture_output=True, text=True, check=False)
+            for verb in ('stop', 'reset-failed'):
+                # Result ignored: a unit that is already stopped or unloaded makes these fail harmlessly.
+                subprocess.run([SYSTEMCTL, verb, name], capture_output=True, text=True, check=False)
             shutil.rmtree(path, ignore_errors=True)
             removed += 1
         return removed
@@ -126,12 +140,12 @@ class TranscendRAIDPoolService(Service):
         assert pool and unit, 'pool and unit must be non-empty'
         for _poll in range(MAX_PROGRESS_POLLS):
             state_proc = await run(
-                [SYSTEMCTL, 'show', '-p', 'ActiveState,SubState,ExecMainStatus,Result', unit],
+                [SYSTEMCTL, 'show', '-p', cli.UNIT_PROPERTIES, unit],
                 check=False, encoding='utf-8', errors='replace',
             )
-            props = dict(ln.split('=', 1) for ln in (state_proc.stdout or '').splitlines() if '=' in ln)
-            if props.get('SubState') in ('exited', 'dead', 'failed') or props.get('ActiveState') in ('inactive', 'failed'):
-                return int(props.get('ExecMainStatus') or -1), True
+            finished, returncode = cli.unit_outcome(cli.parse_unit_properties(state_proc.stdout))
+            if finished:
+                return (-1 if returncode is None else returncode), True
             percent = await self.middleware.run_in_thread(membership.pool_sync_percent, pool)
             if percent is not None:
                 job.set_progress(10 + int(percent * 0.85), f'{description}: md sync {percent:.1f}%')
@@ -148,16 +162,23 @@ class TranscendRAIDPoolService(Service):
 
     @private
     async def run_operation(self, job, command, pool, options=(), *, alert_ok=False, description=''):
-        """Run a TranscendRAID operation in a transient systemd unit with restart-safe file output."""
+        """Run a TranscendRAID operation in a transient systemd unit with restart-safe file output.
+
+        The unit is not collected automatically: systemd unloads a collected unit
+        as soon as it fails, and ``systemctl show`` then reports exit status 0.
+        It stays loaded until its exit status and output have been read, then is
+        stopped and reset here.
+        """
         await self.middleware.run_in_thread(self.require_engine)
-        await self.middleware.run_in_thread(self._sweep_finished_units)
+        await self.middleware.run_in_thread(self._sweep_finished_units, frozenset(self._units_in_flight))
         argv = cli.build_argv(command, pool=pool, options=options)
         unit = f'transcendraid-{pool}-{command}-{time.monotonic_ns()}'
-        out_dir, out_path, err_path = await self.middleware.run_in_thread(self._prepare_unit_dir, unit)
         unit_finished = False
+        self._units_in_flight.add(unit)
         try:
+            out_dir, out_path, err_path = await self.middleware.run_in_thread(self._prepare_unit_dir, unit)
             detached = [
-                SYSTEMD_RUN, '--collect', '--quiet', f'--unit={unit}',
+                SYSTEMD_RUN, '--quiet', f'--unit={unit}',
                 f'--property=StandardOutput=file:{out_path}',
                 f'--property=StandardError=file:{err_path}',
                 '--property=RemainAfterExit=yes', '--', *argv,
@@ -172,8 +193,11 @@ class TranscendRAIDPoolService(Service):
             stderr = await self.middleware.run_in_thread(self._read_unit_file, err_path)
         finally:
             if unit_finished:
-                await run([SYSTEMCTL, 'stop', unit], check=False, encoding='utf-8', errors='replace')
+                for verb in ('stop', 'reset-failed'):
+                    # Result ignored: reset-failed fails harmlessly for a unit that did not fail.
+                    await run([SYSTEMCTL, verb, unit], check=False, encoding='utf-8', errors='replace')
                 shutil.rmtree(out_dir, ignore_errors=True)
+            self._units_in_flight.discard(unit)
         try:
             report = cli.decode(cli.CliResult(rc, stdout, stderr), alert_ok=alert_ok)
         except cli.TranscendRAIDCliError as e:
@@ -459,8 +483,14 @@ class TranscendRAIDPoolService(Service):
         if shares:
             verrors.add('transcendraid_pool_destroy.name', f'Remove shares first: {", ".join(shares)}')
         verrors.check()
+        # Stop the health check and scrub first so neither runs against a pool being destroyed,
+        # and restart them if the engine refuses, so a pool that still exists stays monitored.
         await self.stop_timers(name)
-        await self.run_operation(job, 'destroy', name, ['--yes'], description=f'Destroying {name}')
+        try:
+            await self.run_operation(job, 'destroy', name, ['--yes'], description=f'Destroying {name}')
+        except Exception:
+            await self.start_timers(name)
+            raise
         try:
             os.rmdir(mountpoint)
         except OSError:
