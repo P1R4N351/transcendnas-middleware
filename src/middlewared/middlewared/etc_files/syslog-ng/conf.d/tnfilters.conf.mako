@@ -1,3 +1,6 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:Project=genasis
+## AI-NOTICE:Modification=Product wording updated; upstream notices retained
 <%
     from middlewared.plugins.audit.utils import audit_program, AUDITED_SERVICES
     from middlewared.logger import ALL_LOG_FILES
@@ -9,10 +12,10 @@
     nfs_conf = render_ctx['nfs.config']
 %>\
 ##################
-# TrueNAS filters
+# TranscendNAS filters
 ##################
 
-# Filter TrueNAS audit-related messages
+# Filter TranscendNAS audit-related messages
 % for svc, vers in AUDITED_SERVICES:
 filter f_tnaudit_${svc.lower()} { program("${audit_program(svc)}") };
 % endfor
@@ -55,7 +58,7 @@ filter f_scst {
   program("kernel") and match("dlm:" value("MESSAGE"));
 };
 
-# TrueNAS middleware filters
+# TranscendNAS middleware filters
 % for tnlog in ALL_LOG_FILES:
 filter f_${tnlog.name or "middleware"} { program("${tnlog.get_ident()[:-2]}"); };
 % endfor

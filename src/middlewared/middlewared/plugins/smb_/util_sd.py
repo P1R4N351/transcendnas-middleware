@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import errno
 import enum
 import json
@@ -180,7 +184,7 @@ class SMBService(Service):
 
         `output_format` format for resulting ACL data. Choices are either 'SMB',
         which will present the information as a Windows SD or 'LOCAL', which formats
-        the ACL information according local filesystem of the TrueNAS server.
+        the ACL information according local filesystem of the TranscendNAS server.
         """
         if data['options']['use_kerberos']:
             raise CallError("kerberos authentication for this function is not "

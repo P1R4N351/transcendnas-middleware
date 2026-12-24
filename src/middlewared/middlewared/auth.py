@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import pam
 import re
 
@@ -131,7 +135,7 @@ class UserSessionManagerCredentials(SessionManagerCredentials):
 
 
 class ApiKeySessionManagerCredentials(UserSessionManagerCredentials):
-    """ Credentials for a specific user account on TrueNAS
+    """ Credentials for a specific user account on TranscendNAS
     Authenticated by user-linked API key
     """
 
@@ -156,7 +160,7 @@ class ApiKeySessionManagerCredentials(UserSessionManagerCredentials):
 
 
 class UnixSocketSessionManagerCredentials(UserSessionManagerCredentials):
-    """ Credentials for a specific user account on TrueNAS
+    """ Credentials for a specific user account on TranscendNAS
     Authenticated by unix domain socket connection
     """
     def __init__(self, user: dict, authenticator: UnixPamAuthenticator):
@@ -164,7 +168,7 @@ class UnixSocketSessionManagerCredentials(UserSessionManagerCredentials):
 
 
 class LoginPasswordSessionManagerCredentials(UserSessionManagerCredentials):
-    """ Credentials for a specific user account on TrueNAS
+    """ Credentials for a specific user account on TranscendNAS
     Authenticated by username + password combination.
     """
     def __init__(
@@ -177,7 +181,7 @@ class LoginPasswordSessionManagerCredentials(UserSessionManagerCredentials):
 
 
 class LoginTwofactorSessionManagerCredentials(LoginPasswordSessionManagerCredentials):
-    """ Credentials for a specific user account on TrueNAS
+    """ Credentials for a specific user account on TranscendNAS
     Authenticated by username + password combination and additional
     OTP token.
     """
@@ -185,7 +189,7 @@ class LoginTwofactorSessionManagerCredentials(LoginPasswordSessionManagerCredent
 
 
 class LoginOnetimePasswordSessionManagerCredentials(UserSessionManagerCredentials):
-    """ Credentials for a specific user account  on TrueNAS
+    """ Credentials for a specific user account  on TranscendNAS
     Authenticated by username + onetime password ccombination
     """
     def __init__(self, *args, **kwargs):

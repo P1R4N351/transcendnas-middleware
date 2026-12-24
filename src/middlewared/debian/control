@@ -75,7 +75,7 @@ Build-Depends: alembic,
                truenas-sssd,
                truenas-files
 Standards-Version: 4.4.0
-Homepage: https://github.com/truenas/middleware
+Homepage: https://github.com/pi0n00r/truenas-middleware
 
 Package: middlewared
 Architecture: all
@@ -184,7 +184,7 @@ Depends: alembic,
          zectl,
          ${misc:Depends},
          ${python3:Depends}
-Description: Middleware daemon for TrueNAS
+Description: Middleware daemon for TranscendNAS
  This package provides the middlewared daemon which is the central
- daemon of TrueNAS, responsible for the operating system management
+ daemon of TranscendNAS, responsible for the operating system management
  with WebSocket and REST APIs.

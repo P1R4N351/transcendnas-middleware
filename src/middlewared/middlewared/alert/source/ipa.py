@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Alert wording updated; upstream notices retained
 import logging
 
 from datetime import timedelta
@@ -50,7 +53,7 @@ class IPALegacyConfigurationAlertClass(AlertClass, SimpleOneShotAlertClass):
     level = AlertLevel.WARNING
     title = "IPA domain configuration is using LDAP compatibility"
     text = (
-        "Attempt to fully join IPA domain failed. TrueNAS will continue to act as "
+        "Attempt to fully join IPA domain failed. TranscendNAS will continue to act as "
         "an IPA client but with diminished capabilities including lack of support "
         "for kerberos security for NFS and SMB protocols. %(errmsg)s"
     )

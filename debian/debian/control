@@ -12,7 +12,7 @@ Build-Depends: debhelper-compat (= 12)
 # AI-NOTICE:Project=truenas-middleware
 # AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 Standards-Version: 4.4.0
-Homepage: http://www.truenas.com
+Homepage: https://github.com/P1R4N351/TranscendNAS
 
 Package: truenas
 Architecture: all
@@ -73,7 +73,7 @@ Depends: acl,
 #        wireguard,
          zsh,
          ${misc:Depends}
-Description: Main package for TrueNAS
+Description: Main package for TranscendNAS
  This package is supposed to hold all the dependencies required
- to build TrueNAS as well as set the correction version so other
+ to build TranscendNAS as well as set the correction version so other
  software can rely on.

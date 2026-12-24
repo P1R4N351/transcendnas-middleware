@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import ipaddress
 
 from .activedirectory_join_mixin import ADJoinMixin
@@ -92,7 +95,7 @@ class DomainConnection(
         this can be enhanced to be a periodic job that can also perform dynamic DNS updates.
 
         Args:
-            `fqdn` - should be the fully qualified domain name of the TrueNAS server.
+            `fqdn` - should be the fully qualified domain name of the TranscendNAS server.
 
             `do_ptr` - set associated PTR record when registering fqdn. Not all domains will
             have a reverse zone configured and so detection should be done prior to calling
@@ -156,7 +159,7 @@ class DomainConnection(
 
     @kerberos_ticket
     def _test_is_joined(self, ds_type: DSType, domain: str) -> bool:
-        """ Test to see whether TrueNAS is already joined to the domain
+        """ Test to see whether TranscendNAS is already joined to the domain
 
         Args:
             ds_type: Type of directory service that is being tested. Choices
@@ -194,12 +197,12 @@ class DomainConnection(
     def join_domain(self, job: Job, ds_type_str: str, domain: str, force: bool = False) -> None:
         """ Join an IPA or active directory domain
 
-        Create TrueNAS account on remote domain controller (DC) and clean
-        update TrueNAS configuration to reflect settings determined during
+        Create TranscendNAS account on remote domain controller (DC) and clean
+        update TranscendNAS configuration to reflect settings determined during
         the join process. Requires a valid kerberos ticket for a privileged
         account on the domain because we performing operations on the DC.
 
-        If join fails then TrueNAS will attempt to roll back changes to a
+        If join fails then TranscendNAS will attempt to roll back changes to a
         clean state.
 
         Args:
@@ -208,10 +211,10 @@ class DomainConnection(
             domain: Name of domain to be joined. For AD domains this should
                 be the pre-win2k domain, and for IPA domains the kerberos
                 realm.
-            force: Skip the step where we check whether TrueNAS is already
+            force: Skip the step where we check whether TranscendNAS is already
                 joined to the domain. Join should not be forced without very
                 good reason as this will cause auditing events on the domain
-                controller and may disrupt services on the TrueNAS server.
+                controller and may disrupt services on the TranscendNAS server.
 
         Returns:
             str - One of DomainJoinResponse strings
@@ -248,7 +251,7 @@ class DomainConnection(
         ds_type = DSType(ds_type_str)
 
         if not self._test_is_joined(ds_type, domain):
-            raise CallError('TrueNAS is not joined to domain')
+            raise CallError('TranscendNAS is not joined to domain')
 
         match ds_type:
             case DSType.AD:
@@ -263,7 +266,7 @@ class DomainConnection(
     def leave_domain(self, job: Job, ds_type_str: str, domain: str) -> None:
         """ Leave an IPA or active directory domain
 
-        Remove TrueNAS configuration from remote domain controller (DC) and clean
+        Remove TranscendNAS configuration from remote domain controller (DC) and clean
         up local configuration. Requires a valid kerberos ticket for a privileged
         account on the domain because we performing operations on the DC.
 

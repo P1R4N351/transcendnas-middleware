@@ -36,7 +36,7 @@
         shutil.rmtree(rmdir, ignore_errors=True)
 %>
 #
-# TrueNAS configuration file for NFS
+# TranscendNAS configuration file for NFS
 #
 [general]
 pipefs-directory = /run/rpc_pipefs

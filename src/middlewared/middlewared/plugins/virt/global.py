@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream notices retained
 import asyncio
 import errno
 import shutil
@@ -358,7 +361,7 @@ class VirtGlobalService(ConfigService):
                     raise CallError(
                         f'The configured incus storage pool for the ZFS pool {pool_name} '
                         f'is {expected_pool_name}, which should match the ZFS pool name. '
-                        'This mismatch may indicate that the TrueNAS ix-virt dataset was '
+                        'This mismatch may indicate that the TranscendNAS ix-virt dataset was '
                         'not initially created on this ZFS pool.'
                     )
 
@@ -413,7 +416,7 @@ class VirtGlobalService(ConfigService):
         """
         Call into incus's private API to initiate a recovery action.
         This is roughly equivalent to running the command "incus admin recover", and is performed
-        to make it so that incus on TrueNAS does not rely on the contents of /var/lib/incus.
+        to make it so that incus on TranscendNAS does not rely on the contents of /var/lib/incus.
 
         https://linuxcontainers.org/incus/docs/main/reference/manpages/incus/admin/recover/#incus-admin-recover-md
 
@@ -421,7 +424,7 @@ class VirtGlobalService(ConfigService):
         1. Setting up incus for this first time on the server
         2. After change to the storage pool path
         3. After an HA failover event
-        4. After TrueNAS upgrades
+        4. After TranscendNAS upgrades
         5. After we see user trying to add a volume whose dataset already exists
 
         NOTE: this will potentially cause user-initiated changes from incus commands to be lost.
@@ -589,7 +592,7 @@ class VirtGlobalService(ConfigService):
 
         result = await incus_call('1.0/profiles/default', 'put', {'json': {
             'config': {},
-            'description': 'Default TrueNAS profile',
+            'description': 'Default TranscendNAS profile',
             'devices': {
                 'eth0': nic,
             },

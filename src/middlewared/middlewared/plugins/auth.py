@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import asyncio
 import random
 from datetime import timedelta
@@ -340,7 +343,7 @@ class AuthService(Service):
     def generate_onetime_password(self, app, data):
         """
         Generate a password for the specified username that may be used only a single time to authenticate
-        to TrueNAS. This may be used by server administrators to allow users authenticate and then set
+        to TranscendNAS. This may be used by server administrators to allow users authenticate and then set
         a proper password and two-factor authentication token.
         """
         if app.authenticated_credentials.is_user_session:
@@ -1324,7 +1327,7 @@ async def check_permission(middleware, app):
             # to generate the credentials dict that will be inserted as the SessionManagerCredentials.
             user = await middleware.call('auth.authenticate_user', resp.user_info)
             if user is None:
-                # User may not have privileges to TrueNAS
+                # User may not have privileges to TranscendNAS
                 return
 
         await AuthService.session_manager.login(app, UnixSocketSessionManagerCredentials(user, authenticator))

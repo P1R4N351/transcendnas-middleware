@@ -1,3 +1,8 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+## AI-NOTICE:License=LGPL-3.0-only
+## AI-NOTICE:Project=truenas-middleware
+## AI-NOTICE:Repository=https://github.com/pi0n00r/truenas-middleware
 <%
     import os
 
@@ -18,6 +23,7 @@
 #
 # ProFTPD configuration file
 #
+LoadModule mod_xfer.c
 ServerName "${network_configuration['hostname_local']} FTP Server"
 ServerType standalone
 DefaultServer on

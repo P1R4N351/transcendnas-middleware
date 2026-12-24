@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import errno
 import ipaddress
 import os
@@ -7,9 +10,9 @@ import re
 try:
     import wbclient
 except ImportError:
-    # During fresh install of TrueNAS lookup of libwbclient.so.0
+    # During fresh install of TranscendNAS lookup of libwbclient.so.0
     # will fail without specifying an LD_LOOKUP_PATH within the
-    # freshly extracted TrueNAS SCALE squashfs filesystem. If we
+    # freshly extracted TranscendNAS squashfs filesystem. If we
     # don't skip the ImportError then fresh SCALE install will fail.
     pass
 

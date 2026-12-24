@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import errno
 import json
 import subprocess
@@ -24,7 +28,7 @@ def json_check_version(version):
     raise CallError(
         "Unexpected JSON version returned from Samba utils: "
         f"[{version}]. Expected version was: [{CONF_JSON_VERSION}]. "
-        "Please file a bug report at jira.ixsystems.com with this traceback."
+        "Please file a bug report at https://github.com/P1R4N351/TranscendNAS/issues with this traceback."
     )
 
 

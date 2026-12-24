@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import errno
 import os
 import pathlib
@@ -40,7 +43,7 @@ class FilesystemService(Service):
                 {'uid': tmp_uid}
             )
             self.logger.warning(
-                '%s: user exists on system but not in TrueNAS configuration. '
+                '%s: user exists on system but not in TranscendNAS configuration. '
                 'This may indicate that it was created manually from shell '
                 'or there is an unexpected overlap between local and directory '
                 'services user accounts', res['pw_name']

@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import errno
 import json
 import subprocess
@@ -33,9 +36,9 @@ def get_domain_info(domain: str) -> dict:
 
     Returned dictionary contains following info:
 
-    `ldap_server` IP address of current LDAP server to which TrueNAS is connected.
+    `ldap_server` IP address of current LDAP server to which TranscendNAS is connected.
 
-    `ldap_server_name` DNS name of LDAP server to which TrueNAS is connected
+    `ldap_server_name` DNS name of LDAP server to which TranscendNAS is connected
 
     `realm` Kerberos realm
 
@@ -43,7 +46,7 @@ def get_domain_info(domain: str) -> dict:
 
     `server_time` timestamp.
 
-    `kdc_server` Kerberos KDC to which TrueNAS is connected
+    `kdc_server` Kerberos KDC to which TranscendNAS is connected
 
     `server_time_offset` current time offset from DC.
 

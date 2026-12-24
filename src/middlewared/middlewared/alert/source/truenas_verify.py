@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Alert wording updated; upstream notices retained
 from datetime import timedelta
 import subprocess
 
@@ -10,7 +13,7 @@ from middlewared.utils.security import system_security_config_to_stig_type
 class TrueNASVerifyServiceChangeDetectionAlertClass(AlertClass):
     category = AlertCategory.AUDIT
     level = AlertLevel.ERROR
-    title = "TrueNAS Verify Service: Changes detected in root file system."
+    title = "System Integrity Service: Changes detected in root file system."
     text = (
         "Root File System Verification reported %(verrs)s  Please see syslog for details regarding these files. '"
         "NOTE: Search syslog for messages from 'truenas_verify' and some descrepancies might be nominal."

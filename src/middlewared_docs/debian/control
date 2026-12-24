@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 Source: middlewared-docs
 Section: admin
 Priority: optional
@@ -6,9 +9,9 @@ Build-Depends: debhelper-compat (= 12),
                middlewared,
                python3-virtualenv
 Standards-Version: 4.4.0
-Homepage: https://github.com/truenas/middleware
+Homepage: https://github.com/pi0n00r/truenas-middleware
 
 Package: middlewared-docs
 Architecture: all
-Description: TrueNAS API documentation
- This package provides the TrueNAS JSON-RPC 2.0 API documentation.
+Description: TranscendNAS API documentation
+ This package provides the TranscendNAS JSON-RPC 2.0 API documentation.

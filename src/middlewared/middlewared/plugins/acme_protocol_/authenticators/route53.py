@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import errno
 
 import boto3
@@ -80,7 +84,7 @@ class Route53Authenticator(Authenticator):
             response = self.client.change_resource_record_sets(
                 HostedZoneId=zone_id,
                 ChangeBatch={
-                    'Comment': 'TrueNAS-dns-route53 certificate validation ' + action,
+                    'Comment': 'TranscendNAS-dns-route53 certificate validation ' + action,
                     'Changes': [
                         {
                             'Action': action,

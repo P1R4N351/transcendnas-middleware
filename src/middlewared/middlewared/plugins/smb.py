@@ -566,7 +566,7 @@ class SMBService(ConfigService):
         `netbiosalias` a list of netbios aliases. If Server is joined to an AD domain, additional Kerberos
         Service Principal Names will be generated for these aliases.
 
-        `workgroup` specifies the NetBIOS workgroup to which the TrueNAS server belongs. This will be
+        `workgroup` specifies the NetBIOS workgroup to which the TranscendNAS server belongs. This will be
         automatically set to the correct value during the process of joining an AD domain.
         NOTE: `workgroup` and `netbiosname` should have different values.
 
@@ -590,7 +590,7 @@ class SMBService(ConfigService):
         follows the upstream defaults -- currently identical to NEGOTIATE), NEGOTIATE encrypts SMB transport
         only if requested by the SMB client, DESIRED encrypts SMB transport if supported by the SMB client,
         REQUIRED only allows encrypted transport to the SMB server. Mandatory SMB encryption is not
-        compatible with SMB1 server support in TrueNAS.
+        compatible with SMB1 server support in TranscendNAS.
 
         `smb_options` smb.conf parameters that are not covered by the above supported configuration options may be
         added as an smb_option. Not all options are tested or supported, and behavior of smb_options may change
@@ -1392,7 +1392,7 @@ class SharingSMBService(SharingService):
             if local_smb_user_cnt == 0:
                 verrors.add(
                     'sharing.smb.share_precheck',
-                    'TrueNAS server must be joined to Active Directory or have '
+                    'TranscendNAS server must be joined to Active Directory or have '
                     'at least one local SMB user before creating an SMB share.'
                 )
 

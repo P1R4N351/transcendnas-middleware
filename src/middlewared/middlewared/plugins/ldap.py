@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import enum
 import errno
 import ipaddress
@@ -637,9 +640,9 @@ class LDAPService(ConfigService):
         be used.
 
         `server_type` is a readonly key indicating the server_type detected
-        internally by TrueNAS. Value will be set to one of the following:
+        internally by TranscendNAS. Value will be set to one of the following:
         `ACTIVE_DIRECTORY`, `FREEIPA`, `GENERIC`, and `OPENLDAP`. Generic
-        is default if TrueNAS is unable to determine LDAP server type via
+        is default if TranscendNAS is unable to determine LDAP server type via
         information in the LDAP root DSE.
         """
         verrors = ValidationErrors()
@@ -841,10 +844,10 @@ class LDAPService(ConfigService):
         else:
             hostname = nc['hostname']
 
-        if hostname == 'truenas':
+        if hostname.lower() in ('truenas', 'genasis', 'transcendnas'):
             raise CallError('Hostname should be changed from default value prior to joining IPA domain')
 
-        if (await self.middleware.call('smb.config'))['netbiosname'] == 'truenas':
+        if (await self.middleware.call('smb.config'))['netbiosname'].lower() in ('truenas', 'genasis', 'transcendnas'):
             # first try setting our netbiosname to match hostname
             # Unfortunately hostnames are more permissive than netbios names and so
             # there is some chance this will fail
@@ -882,7 +885,7 @@ class LDAPService(ConfigService):
             errmsg = (
                 'LDAP kerberos principal is already populated, but was not generated '
                 'through the IPA join process. Domain functionality may be reduced and '
-                'is undefined from the perspective of the TrueNAS backend.'
+                'is undefined from the perspective of the TranscendNAS backend.'
             )
             self.logger.warning(errmsg)
             raise CallError(errmsg, errno.EEXIST)

@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product-neutral examples and source wording
 import asyncio
 import base64
 import enum
@@ -344,7 +347,7 @@ class KeychainCredentialService(CRUDService):
                     {
                         "name": "Work SSH connection",
                         "attributes": {
-                            "host": "work.ixsystems.com",
+                            "host": "nas.example.test",
                             "private_key": 12,
                             "remote_host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMn1VjdSMatGnxbOsrneKyai+dh6d4Hm"
                         }
@@ -534,10 +537,10 @@ class KeychainCredentialService(CRUDService):
     )
     def remote_ssh_semiautomatic_setup(self, data):
         """
-        Perform semi-automatic SSH connection setup with other TrueNAS machine.
+        Perform semi-automatic SSH connection setup with another TranscendNAS or compatible TrueNAS system.
 
-        It creates an `SSH_CREDENTIALS` credential with specified `name` that can be used to connect to TrueNAS machine
-        with specified `url` and temporary auth `token`. Other TrueNAS machine adds `private_key` to allowed
+        It creates an `SSH_CREDENTIALS` credential with specified `name` that can be used to connect to a TranscendNAS or compatible TrueNAS system
+        with specified `url` and temporary auth `token`. The remote system adds `private_key` to allowed
         `username`'s private keys. Other `SSH_CREDENTIALS` attributes such as `connect_timeout` can be specified as
         well.
 

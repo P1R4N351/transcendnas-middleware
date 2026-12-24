@@ -318,7 +318,7 @@ CREATE TABLE "network_globalconfiguration" (
 	gc_service_announcement TEXT NOT NULL,
 	gc_activity TEXT NOT NULL
 );
-INSERT INTO "network_globalconfiguration" VALUES(1,'truenas','truenas-b','local','','','','','','','','',NULL,'{"mdns": true, "wsd": true, "netbios": true}','{"type": "DENY", "activities": []}');
+INSERT INTO "network_globalconfiguration" VALUES(1,'transcendnas','transcendnas-b','local','','','','','','','','',NULL,'{"mdns": true, "wsd": true, "netbios": true}','{"type": "DENY", "activities": []}');
 CREATE TABLE network_interface_link_address (
 	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 	interface VARCHAR(300) NOT NULL,
@@ -413,7 +413,7 @@ CREATE TABLE "services_cifs" (
 	cifs_srv_encryption VARCHAR(120),
 	cifs_srv_debug BOOLEAN DEFAULT '0' NOT NULL
 );
-INSERT INTO "services_cifs" VALUES(1,'truenas',NULL,'WORKGROUP','TrueNAS Server','UTF-8',0,1,'nobody','','','','',NULL,0,0,NULL,0,NULL,0,NULL,0);
+INSERT INTO "services_cifs" VALUES(1,'transcendnas',NULL,'WORKGROUP','TranscendNAS Server','UTF-8',0,1,'nobody','','','','',NULL,0,0,NULL,0,NULL,0,NULL,0);
 CREATE TABLE services_docker (
 	id INTEGER NOT NULL,
 	pool VARCHAR(255), enable_image_updates BOOLEAN DEFAULT '1' NOT NULL, nvidia BOOLEAN DEFAULT '0' NOT NULL, address_pools TEXT DEFAULT '[{"base": "172.17.0.0/12", "size": 24}]' NOT NULL, cidr_v6 VARCHAR DEFAULT 'fdd0::/64' NOT NULL,
@@ -904,7 +904,7 @@ CREATE TABLE "system_advanced" (
 	CONSTRAINT fk_system_advanced_adv_syslog_tls_certificate_authority_id_system_certificateauthority FOREIGN KEY(adv_syslog_tls_certificate_authority_id) REFERENCES system_certificateauthority (id),
 	CONSTRAINT fk_system_advanced_adv_syslog_tls_certificate_id_system_certificate FOREIGN KEY(adv_syslog_tls_certificate_id) REFERENCES system_certificate (id)
 );
-INSERT INTO "system_advanced" VALUES(1,1,0,'ttyS0','9600',0,1,0,0,0,1,1,'','Welcome to TrueNAS',7,0,'user','','F_INFO','','UDP',NULL,NULL,NULL,NULL,0,'[]','',0,'');
+INSERT INTO "system_advanced" VALUES(1,1,0,'ttyS0','9600',0,1,0,0,0,1,1,'','Welcome to TranscendNAS',7,0,'user','','F_INFO','','UDP',NULL,NULL,NULL,NULL,0,'[]','',0,'');
 CREATE TABLE "system_alert" (
 	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 	node VARCHAR(100) NOT NULL,

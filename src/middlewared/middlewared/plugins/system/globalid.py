@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import middlewared.sqlalchemy as sa
 
 from middlewared.schema import accepts, Dict, Int, returns, Str
@@ -28,6 +31,6 @@ class SystemGlobalIDService(Service):
     @returns(Str('system_uuid'))
     async def id(self):
         """
-        Retrieve a 128 bit hexadecimal UUID value unique for each TrueNAS system.
+        Retrieve a 128 bit hexadecimal UUID value unique for each TranscendNAS system.
         """
         return (await self.middleware.call('datastore.config', 'system.globalid'))['system_uuid']

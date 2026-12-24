@@ -127,8 +127,8 @@ class NFSService(SystemServiceService):
     def update_procfs_v4recoverydir(self):
         '''
         The proc file /proc/fs/nfsd/nfsv4recoverydir is part of the legacy NFS client management.
-        It's usefulness is debatable and by default it reports a path that TrueNAS does not use.
-        While this entry exists TrueNAS will attempt to make it consistent with actual.
+        It's usefulness is debatable and by default it reports a path that TranscendNAS does not use.
+        While this entry exists TranscendNAS will attempt to make it consistent with actual.
         NOTE: NFS will function correctly even if this is reporting an inconsistent value.
         '''
         procfs_path = NFSV4_RECOVERY_DIR_PROCFS_PATH
@@ -362,7 +362,7 @@ class NFSService(SystemServiceService):
             if not gc["gc_hostname_virtual"] or not gc["gc_domain"]:
                 verrors.add(
                     "nfs_update.v4",
-                    "Enabling kerberos authentication on TrueNAS HA requires setting the virtual hostname and "
+                    "Enabling kerberos authentication on TranscendNAS HA requires setting the virtual hostname and "
                     "domain"
                 )
 

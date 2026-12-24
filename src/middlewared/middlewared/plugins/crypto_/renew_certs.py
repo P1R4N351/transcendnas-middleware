@@ -1,6 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import datetime
 
 from .generate_self_signed import generate_self_signed_certificate
+from .default_certificate import is_default_certificate
 from middlewared.service import job, periodic, private, Service
 from middlewared.utils.time_utils import utc_now
 
@@ -14,14 +19,7 @@ class CertificateService(Service):
         system_cert = self.middleware.call_sync('system.general.config')['ui_certificate']
         tnc_config = self.middleware.call_sync('tn_connect.config')
         if system_cert and (
-            all(
-                system_cert[k] == v for k, v in (
-                    ('organization', 'iXsystems'),
-                    ('san', ['DNS:localhost']),
-                    ('signedby', None),
-                    ('cert_type_existing', True),
-                )
-            ) or tnc_config['certificate'] == system_cert['id']
+            is_default_certificate(system_cert) or tnc_config['certificate'] == system_cert['id']
         ):
             filters = [(
                 'OR', (('acme', '!=', None), ('id', '=', system_cert['id']))

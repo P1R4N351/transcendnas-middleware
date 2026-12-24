@@ -102,7 +102,8 @@ class UpdateService(Service):
         train of currently booted environment.
         """
 
-        if scale_update_server():
+        has_feed = bool(scale_update_server())
+        if has_feed:
             self.middleware.call_sync('network.general.will_perform_activity', 'update')
 
         data = self.middleware.call_sync('datastore.config', 'system.update')
@@ -138,6 +139,7 @@ class UpdateService(Service):
             'trains': trains,
             'current': current_train,
             'selected': selected,
+            'feed_configured': has_feed,
         }
 
     @accepts(Str('train', empty=False), roles=['SYSTEM_UPDATE_WRITE'])

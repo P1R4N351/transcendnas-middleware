@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import os
 
 from sqlalchemy import Table
@@ -202,7 +206,7 @@ AUDIT_TABLES = {svc[0]: generate_audit_table(*svc) for svc in AUDITED_SERVICES}
 async def setup_truenas_verify(middleware, sysver: str) -> tuple:
     """
     Called by audit setup to generate the initial truenas_verify
-    file for an updated or initial TrueNAS version.
+    file for an updated or initial TranscendNAS version.
     """
     verify_rc = await middleware.run_in_thread(mtree_verify.do_verify, ['init', sysver])
 

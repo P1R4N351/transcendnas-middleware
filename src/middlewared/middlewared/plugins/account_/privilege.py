@@ -1,3 +1,7 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Copyright-Holder=Transcend Spectrum Inc.
+# AI-NOTICE:License=LGPL-3.0-only
+# AI-NOTICE:Project=genasis
 import enum
 import errno
 import wbclient
@@ -341,7 +345,7 @@ class PrivilegeService(CRUDService):
         group_ids here are based on NSS group_list output.
 
         Directory services groups may have privileges assigned by SID, which
-        are set on the domain controller rather than locally on TrueNAS.
+        are set on the domain controller rather than locally on TranscendNAS.
 
         This means we expand the set of group_ids to include SID mappings for
         permissions evaluation.

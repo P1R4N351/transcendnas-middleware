@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import asyncio
 import errno
 import os
@@ -139,7 +142,7 @@ class PoolDatasetService(Service):
 
         `unlock_options.toggle_attachments` controls whether attachments  should be put in action after unlocking
         dataset(s). Toggling attachments can theoretically lead to service interruption when daemons configurations are
-        reloaded (this should not happen,  and if this happens it should be considered a bug). As TrueNAS does not have
+        reloaded (this should not happen,  and if this happens it should be considered a bug). As TranscendNAS does not have
         a state for resources that should be unlocked but are still locked, disabling this option will put the system
         into an inconsistent state so it should really never be disabled.
 

@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream attribution retained
 import asyncio
 import base64
 import binascii
@@ -477,7 +480,7 @@ class OpenAPIResource(object):
         result = {
             'openapi': '3.0.0',
             'info': {
-                'title': 'TrueNAS RESTful API',
+                'title': 'TranscendNAS RESTful API',
                 'version': 'v2.0',
             },
             'paths': self._paths,

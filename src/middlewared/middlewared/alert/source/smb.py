@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Alert wording updated; upstream notices retained
 import time
 from middlewared.alert.base import AlertClass, AlertCategory, Alert, AlertLevel, AlertSource, SimpleOneShotAlertClass
 from middlewared.alert.schedule import CrontabSchedule
@@ -27,7 +30,7 @@ def generate_alert_text(auth_log):
 class SMBLegacyProtocolAlertClass(AlertClass):
     category = AlertCategory.SHARING
     level = AlertLevel.NOTICE
-    title = "SMB1 connections to TrueNAS server have been performed in last 24 hours"
+    title = "SMB1 connections to the TranscendNAS server have been performed in last 24 hours"
     text = "The following clients have established SMB1 sessions: %(err)s."
 
 
@@ -154,9 +157,9 @@ class SMBUserMissingHashAlertClass(AlertClass, SimpleOneShotAlertClass):
     level = AlertLevel.WARNING
     title = "SMB user is missing required password hash"
     text = (
-        "One or more SMB users do not have a valid SMB password hash. This can happen if the TrueNAS configuration "
+        "One or more SMB users do not have a valid SMB password hash. This can happen if the appliance configuration "
         "was restored without the secret seed. This can also happen if an SMB user was created with an empty password "
-        "in an older version of TrueNAS. To correct this, do one of these steps: reset the user password in the TrueNAS "
+        "in an older version of TrueNAS. To correct this, do one of these steps: reset the user password in the TranscendNAS "
         "UI or API, or disable SMB access for the user. Affected users: %(entries)s"
     )
 

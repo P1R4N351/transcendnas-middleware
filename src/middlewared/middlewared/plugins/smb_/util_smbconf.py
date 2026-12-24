@@ -519,7 +519,7 @@ def generate_smb_conf_dict(
 
     """
     The following part generates the smb.conf parameters from our idmap plugin
-    settings. This is primarily relevant for case where TrueNAS is joined to
+    settings. This is primarily relevant for case where TranscendNAS is joined to
     an Active Directory domain.
     """
     for i in idmap_settings:

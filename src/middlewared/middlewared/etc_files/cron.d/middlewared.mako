@@ -1,3 +1,6 @@
+## AI-NOTICE:Schema-Version=0.1
+## AI-NOTICE:Project=genasis
+## AI-NOTICE:Modification=Product-neutral examples and source wording
 <%
     import random
     import shlex
@@ -14,7 +17,7 @@ PATH=/etc:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
 
 45 3 * * * root midclt call pool.scrub.run ${boot_pool} ${system_advanced['boot_scrub']} > /dev/null 2>&1
 
-## Don't run these on TrueNAS HA standby controllers
+## Don't run these on HA standby controllers
 ## Redmine 55908
 % if not middleware.call_sync("system.is_enterprise") or middleware.call_sync("failover.status") != "BACKUP":
     % for job in middleware.call_sync("cronjob.query", [["enabled", "=", True]]):

@@ -1,7 +1,10 @@
 #!/bin/sh
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording; upstream notices retained
 
-echo "Package management tools are disabled on TrueNAS appliances."
+echo "Package management tools are disabled on TranscendNAS appliances."
 echo
-echo "Attempting to update TrueNAS with apt or methods other than the TrueNAS web"
+echo "Attempting to update TranscendNAS with apt or methods other than the TranscendNAS web"
 echo "interface can result in a nonfunctional system."
 exit 1

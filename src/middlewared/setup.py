@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream attribution retained
 import os
 from setuptools import find_packages, setup
 
@@ -21,7 +24,7 @@ def get_assets(name):
 
 setup(
     name='middlewared',
-    description='TrueNAS Middleware Daemon',
+    description='TranscendNAS Middleware Daemon',
     packages=find_packages(),
     package_data={
         'middlewared': (

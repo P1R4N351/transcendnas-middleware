@@ -1,8 +1,11 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream attribution retained
 from datetime import datetime
 
 import sphinxbootstrap4theme
 
-project = "TrueNAS API $VERSION"
+project = "TranscendNAS API $VERSION"
 author = "iXsystems, Inc. dba TrueNAS"
 
 # If there is no leading whitespace, it will be

@@ -1,7 +1,7 @@
 Query Methods
 -------------
 
-TrueNAS API has multiple query methods including `pool.query`, `disk.query`, `vm.query`, and many more.
+TranscendNAS API has multiple query methods including `pool.query`, `disk.query`, `vm.query`, and many more.
 
 The arguments for these methods support multiple options and filters that are similar to SQL queries.
 
@@ -286,7 +286,7 @@ Sample SQL statements translated into Query Filters and Query Options
 *********************************************************************
 
 NOTE: these are examples of syntax translation, they are not intended as queries
-to perform on the TrueNAS server.
+to perform on the TranscendNAS server.
 
 
 "SELECT * FROM table;"

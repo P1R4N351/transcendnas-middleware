@@ -1,10 +1,13 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product text only; upstream notices retained
 #!/usr/bin/python3
 
-# IPA control script for TrueNAS IPA Client. This provides support for some
-# basic IPA-related operations that the TrueNAS middleware performs.
+# IPA control script for TranscendNAS IPA Client. This provides support for some
+# basic IPA-related operations that the TranscendNAS middleware performs.
 #
 # Although it is written as a standalone script, it is not intended for use
-# outside of the scope of TrueNAS developers. Ad-hoc usage of this script may
+# outside of the scope of TranscendNAS developers. Ad-hoc usage of this script may
 # result in undefined sever behavior and is not supported in any way.
 
 import argparse
@@ -35,8 +38,8 @@ from middlewared.utils.directoryservices.krb5_constants import KRB_ETYPE
 from middlewared.plugins.smb_.util_param import smbconf_getparm
 
 DESCRIPTION = (
-    "This program is intended for exclusive use by TrueNAS developers. "
-    "Any use of it outside of the scope of TrueNAS backend operations is "
+    "This program is intended for exclusive use by TranscendNAS developers. "
+    "Any use of it outside of the scope of TranscendNAS backend operations is "
     "unsupported and may result in a production outage. "
     "This program provides support for some basic FreeIPA server related "
     "operations. "
@@ -198,7 +201,7 @@ def add_service(hostname: str, service_name: str):
 
     Returns the added kerberos principal name, example:
 
-    "nfs/truenas.walkerdom.test@WALKERDOM.TEST"
+    "nfs/genasis.walkerdom.test@WALKERDOM.TEST"
     """
     res = api.Command.service_add(f'{service_name}/{hostname}')
     return res['value']
@@ -210,7 +213,7 @@ def del_service(hostname: str, service_name: str):
 
     Returns dictionary containing the deleted kerberos principal name, example:
 
-    {"service": "nfs/truenas.walkerdom.test@WALKERDOM.TEST"}
+    {"service": "nfs/genasis.walkerdom.test@WALKERDOM.TEST"}
     """
     res = api.Command.service_del(f'{service_name}/{hostname}')
     return {'service': res['value'][0]}
@@ -380,7 +383,7 @@ def ipa_join(
     """
     Join the server to the FreeIPA domain
 
-    param: hostname - fqdn of host joining freeipa 'truenas.testdom.test'
+    param: hostname - fqdn of host joining freeipa 'genasis.testdom.test'
 
     param: ipa_server - name of target freeipa server 'ipa.testdom.test'
 
@@ -437,7 +440,7 @@ def ipa_leave(
     """
     Deactivate the host account associated with `hostname` in FreeIPA.
 
-    param: hostname - fqdn of host joining freeipa 'truenas.testdom.test'
+    param: hostname - fqdn of host joining freeipa 'genasis.testdom.test'
 
     param: ipa_server - name of target freeipa server 'ipa.testdom.test'
 
@@ -512,7 +515,7 @@ def main():
                 ```
                 {
                   "keytab": <base64 string>,
-                  "service": "nfs/truenas.walkerdom.test@WALKERDOM.TEST"
+                  "service": "nfs/genasis.walkerdom.test@WALKERDOM.TEST"
                 }
                 ```
                 """
@@ -526,7 +529,7 @@ def main():
 
                 ```
                 {
-                  "service": "nfs/truenas.walkerdom.test@WALKERDOM.TEST"
+                  "service": "nfs/genasis.walkerdom.test@WALKERDOM.TEST"
                 }
                 ```
                 """
@@ -550,7 +553,7 @@ def main():
                       "range_id_max": 565399999
                     }
                   ],
-                  "service": "cifs/truenas.walkerdom.test@WALKERDOM.TEST"
+                  "service": "cifs/genasis.walkerdom.test@WALKERDOM.TEST"
                 }
                 ```
                 """

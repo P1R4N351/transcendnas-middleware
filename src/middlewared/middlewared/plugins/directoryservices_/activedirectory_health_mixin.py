@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import subprocess
 
 from base64 import b64decode
@@ -53,7 +56,7 @@ class ADHealthMixin:
 
     def _recover_keytab(self) -> None:
         """
-        TrueNAS administrator has deleted the active directory machine account
+        TranscendNAS administrator has deleted the active directory machine account
         keytab. We can most likely recover it using the stored secrets in Samba's
         secrets.tdb file.
         """
@@ -166,7 +169,7 @@ class ADHealthMixin:
             )
         except MatchNotFound:
             faulted_reason = (
-                'Active Directory secrets file lacks an entry for this TrueNAS server.'
+                'Active Directory secrets file lacks an entry for this TranscendNAS server.'
             )
             raise ADHealthError(
                 ADHealthCheckFailReason.AD_SECRET_ENTRY_MISSING,
@@ -183,7 +186,7 @@ class ADHealthMixin:
                 faulted_reason = (
                     'Stored machine account secret is invalid. This may indicate that '
                     'the machine account password was reset in Active Directory without '
-                    'coresponding changes being made to the TrueNAS server configuration.'
+                    'coresponding changes being made to the TranscendNAS server configuration.'
                 )
                 raise ADHealthError(
                     ADHealthCheckFailReason.AD_SECRET_INVALID,
@@ -196,7 +199,7 @@ class ADHealthMixin:
             ], {'get': True})
         except MatchNotFound:
             faulted_reason = (
-                'Machine account keytab is absent from TrueNAS configuration.'
+                'Machine account keytab is absent from TranscendNAS configuration.'
             )
             raise ADHealthError(
                 ADHealthCheckFailReason.AD_KEYTAB_INVALID,

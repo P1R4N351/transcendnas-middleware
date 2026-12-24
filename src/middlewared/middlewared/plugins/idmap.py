@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 import enum
 import asyncio
 import errno
@@ -55,8 +58,8 @@ We are statically assigning IDs (based on idmap low range)
 to cover edge cases where users may have decided to copy data
 from a local Windows server share (for example) and preserve
 the existing Security Descriptor. We want the mapping to be
-consistent so that ZFS replication of TrueNAS server A to
-TrueNAS server B will result in same effective permissions
+consistent so that ZFS replication of TranscendNAS server A to
+TranscendNAS server B will result in same effective permissions
 for users and groups with no unexpected elevation of permissions.
 
 Entries may be appended to this list. Ordering is used to determine
@@ -107,7 +110,7 @@ class DSType(enum.Enum):
 
 class IdmapBackend(enum.Enum):
     AD = {
-        'description': 'The AD backend provides a way for TrueNAS to read id '
+        'description': 'The AD backend provides a way for TranscendNAS to read id '
                        'mappings from an Active Directory server that uses '
                        'RFC2307/SFU schema extensions. ',
         'parameters': {

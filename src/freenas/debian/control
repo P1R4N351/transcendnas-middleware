@@ -8,12 +8,12 @@ Priority: optional
 Maintainer: William Grzybowski <william@grzy.org>
 Build-Depends: debhelper-compat (= 12)
 Standards-Version: 4.4.0
-Homepage: http://www.truenas.com
+Homepage: https://github.com/P1R4N351/TranscendNAS
 
 Package: truenas-files
 Architecture: any
 Depends: python3-all, libsensors5, snmp-mibs-downloader, ${misc:Depends}, ${shlibs:Depends}
-Description: Extra files for TrueNAS
+Description: Extra files for TranscendNAS
  This package is supposed to hold all the extra files required
- to build TrueNAS, including utilities, extra plugins and whatever else
+ to build TranscendNAS, including utilities, extra plugins and whatever else
  the software can relies on.

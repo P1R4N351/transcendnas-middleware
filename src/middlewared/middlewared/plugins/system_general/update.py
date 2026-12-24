@@ -231,7 +231,7 @@ class SystemGeneralService(ConfigService):
         then all IP addresses are allowed to use API and UI.
 
         `ds_auth` controls whether configured Directory Service users that are granted with Privileges are allowed to
-        log in to the Web UI or use TrueNAS API.
+        log in to the Web UI or use the TranscendNAS API.
 
         UI configuration is not applied automatically. Call `system.general.ui_restart` to apply new UI settings (all
         HTTP connections will be aborted) or specify `ui_restart_delay` (in seconds) to automatically apply them after

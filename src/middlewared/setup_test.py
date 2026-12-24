@@ -1,3 +1,6 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:Project=genasis
+# AI-NOTICE:Modification=Product wording updated; upstream notices retained
 from setuptools import setup
 
 
@@ -7,7 +10,7 @@ install_requires = [
 
 setup(
     name='middlewared',
-    description='TrueNAS Middleware Daemon Integration Test Facilities',
+    description='TranscendNAS Middleware Daemon Integration Test Facilities',
     packages=[
         'middlewared',
         'middlewared.test.integration.assets',
