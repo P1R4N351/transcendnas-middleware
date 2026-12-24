@@ -11,10 +11,9 @@ class CoreFilesArePresentAlertClass(AlertClass):
     title = "Core Files Detected"
     text = (
         "Core files were found in /var/db/system/cores/. Preserve the relevant files and "
-        "generate a system debug for diagnosis. Known problems are listed at "
-        "https://github.com/P1R4N351/TranscendNAS/blob/transcendnas/TRACKER.md. Core files and "
-        "debug archives can contain sensitive information; do not publish them. "
-        "Remove core files only "
+        "generate a system debug for diagnosis. Report the problem at "
+        "https://github.com/P1R4N351/TranscendNAS/issues. Core files and debug archives can contain "
+        "sensitive information; do not attach them to a public issue. Remove core files only "
         "after preserving the diagnostic information you need."
     )
     products = (ProductType.COMMUNITY_EDITION,)

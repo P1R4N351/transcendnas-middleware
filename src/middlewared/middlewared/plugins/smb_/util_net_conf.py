@@ -28,8 +28,7 @@ def json_check_version(version):
     raise CallError(
         "Unexpected JSON version returned from Samba utils: "
         f"[{version}]. Expected version was: [{CONF_JSON_VERSION}]. "
-        "Keep this traceback; known problems are listed at "
-        "https://github.com/P1R4N351/TranscendNAS/blob/transcendnas/TRACKER.md."
+        "Please file a bug report at https://github.com/P1R4N351/TranscendNAS/issues with this traceback."
     )
 
 
